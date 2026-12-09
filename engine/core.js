@@ -67,6 +67,7 @@
   const STORAGE_BOOT_INTRO = 'agy_boot_intro_v3';
   const STORAGE_SKETCH_REVEAL = 'agy_sketch_reveal_v3';
   const STORAGE_TAWA_GREETING = 'agy_tawa_greeting_v3';
+  const STORAGE_ENABLED = 'agy_theme_enabled_v3';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
 
   const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
@@ -366,8 +367,11 @@
     const tawaGreeting = localStorage.getItem(STORAGE_TAWA_GREETING) !== null
       ? localStorage.getItem(STORAGE_TAWA_GREETING) !== 'false'
       : (init.tawaGreeting !== undefined ? init.tawaGreeting : true);
+    const themeEnabled = localStorage.getItem(STORAGE_ENABLED) !== null
+      ? localStorage.getItem(STORAGE_ENABLED) !== 'false'
+      : (init.themeEnabled !== undefined ? init.themeEnabled : true);
     const cached = {
-      themeName, bubbleName, inputStyle, dimming, wpEnabled, wpMode,
+      themeEnabled, themeName, bubbleName, inputStyle, dimming, wpEnabled, wpMode,
       customWp, customVideo, savedImages, savedVideos,
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
@@ -694,6 +698,8 @@
 
   function scheduleRevealWhenReady(allowInstant = false) {
     window.__AGY_BOOT_FINISHED__ = true;
+    let st = getState();
+    if (!st.themeEnabled) return;
     const shell = findActiveShell();
     if (shell) {
       const liveLayer = document.getElementById('agy-live-bg-layer');
@@ -701,7 +707,7 @@
         applyTheme();
       }
     }
-    const st = getState();
+    st = getState();
     const shouldInstant = allowInstant || !st.sketchReveal;
     if (shouldInstant) {
       window.__AGY_REVEAL_DONE_ONCE__ = true;
@@ -960,7 +966,7 @@
 
   function mountBootSequence(forceReplay = false) {
     const st = getState();
-    if (!forceReplay && (!st.bootIntro || window.__AGY_BOOT_PLAYED__)) {
+    if (!forceReplay && (!st.themeEnabled || !st.bootIntro || window.__AGY_BOOT_PLAYED__)) {
       return;
     }
     loadLazyModule('boot')
@@ -1017,8 +1023,8 @@
 
   function applyTheme(overrides = {}, opts = {}) {
     const st = { ...getState(), ...overrides };
-    if (st.tawaGreeting) ensureGreetingFonts();
     try {
+      localStorage.setItem(STORAGE_ENABLED, String(st.themeEnabled));
       localStorage.setItem(STORAGE_THEME, st.themeName);
       localStorage.setItem(STORAGE_BUBBLE, st.bubbleName);
       localStorage.setItem(STORAGE_INPUT, st.inputStyle);
@@ -1078,6 +1084,17 @@
 
     if (!opts.skipSave) {
       persistThemeConfig(st, Boolean(opts.debounceSave));
+    }
+
+    if (!st.themeEnabled) {
+      cleanupThemeDom({ fullTeardown: false });
+      syncUiPowerState(st);
+      return;
+    }
+
+    if (st.tawaGreeting) ensureGreetingFonts();
+    if (!opts.fromBootstrap && !document.getElementById('agy-boot-overlay')) {
+      window.__AGY_BOOT_FINISHED__ = true;
     }
 
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
@@ -1815,6 +1832,48 @@
     syncTitleBarOverlay(st);
     scheduleTitleBarSync(st);
     syncEmptyGreeting(st);
+    syncUiPowerState(st);
+    if (overrides.themeEnabled === true) {
+      hookShellMetrics(true);
+    }
+  }
+
+  function syncUiPowerState(stOverride) {
+    const st = stOverride || getState();
+    const isOn = Boolean(st.themeEnabled);
+    const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+    const pill = document.getElementById('agy-sidebar-power-pill');
+    if (pill) {
+      pill.textContent = isOn ? 'ON' : 'OFF';
+      pill.setAttribute('aria-checked', String(isOn));
+      if (isOn) {
+        pill.style.background = mainTheme.glow || 'rgba(192, 132, 252, 0.25)';
+        pill.style.color = mainTheme.primary || '#c084fc';
+        pill.style.border = `1px solid ${mainTheme.borderColor || 'rgba(192, 132, 252, 0.4)'}`;
+      } else {
+        pill.style.background = 'rgba(255, 255, 255, 0.08)';
+        pill.style.color = '#a1a1aa';
+        pill.style.border = '1px solid rgba(255, 255, 255, 0.16)';
+      }
+    }
+    const modalToggle = document.getElementById('agy-studio-master-toggle');
+    if (modalToggle) {
+      modalToggle.setAttribute('aria-checked', String(isOn));
+      modalToggle.textContent = isOn ? 'Theme: ON' : 'Theme: OFF';
+      if (isOn) {
+        modalToggle.style.background = mainTheme.glow || 'rgba(34, 197, 94, 0.22)';
+        modalToggle.style.color = mainTheme.primary || '#86efac';
+        modalToggle.style.borderColor = mainTheme.borderColor || 'rgba(34, 197, 94, 0.45)';
+      } else {
+        modalToggle.style.background = 'rgba(255, 255, 255, 0.08)';
+        modalToggle.style.color = '#a1a1aa';
+        modalToggle.style.borderColor = 'rgba(255, 255, 255, 0.18)';
+      }
+    }
+    const offBanner = document.getElementById('agy-studio-off-banner');
+    if (offBanner) {
+      offBanner.style.display = isOn ? 'none' : 'flex';
+    }
   }
 
   function syncTitleBarOverlay(stOverride) {
@@ -1846,7 +1905,7 @@
     });
   }
 
-  function removeCustomTheme() {
+  function cleanupThemeDom({ fullTeardown = false } = {}) {
     clearTitleBarTimers();
     clearRevealRaf();
     teardownBootOverlay();
@@ -1855,17 +1914,9 @@
       clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
       window.__AGY_TASK_COMPLETE_TIMER__ = null;
     }
-    if (window.__AGY_SAVE_TIMER__) {
-      clearTimeout(window.__AGY_SAVE_TIMER__);
-      window.__AGY_SAVE_TIMER__ = 0;
-    }
     if (window.__AGY_BLUR_TIMER__) {
       clearTimeout(window.__AGY_BLUR_TIMER__);
       window.__AGY_BLUR_TIMER__ = 0;
-    }
-    if (window.__AGY_MODAL_OBSERVER__) {
-      try { window.__AGY_MODAL_OBSERVER__.disconnect(); } catch (e) {}
-      window.__AGY_MODAL_OBSERVER__ = null;
     }
     if (window.__AGY_TICK_RAF__) {
       cancelAnimationFrame(window.__AGY_TICK_RAF__);
@@ -1875,9 +1926,26 @@
       clearTimeout(window.__AGY_TICK_TIMER__);
       window.__AGY_TICK_TIMER__ = 0;
     }
-    if (window.__AGY_SHELL_RO__) {
-      try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
-      window.__AGY_SHELL_RO__ = null;
+    if (fullTeardown) {
+      if (window.__AGY_SAVE_TIMER__) {
+        clearTimeout(window.__AGY_SAVE_TIMER__);
+        window.__AGY_SAVE_TIMER__ = 0;
+      }
+      if (window.__AGY_MODAL_OBSERVER__) {
+        try { window.__AGY_MODAL_OBSERVER__.disconnect(); } catch (e) {}
+        window.__AGY_MODAL_OBSERVER__ = null;
+      }
+      if (window.__AGY_SHELL_RO__) {
+        try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
+        window.__AGY_SHELL_RO__ = null;
+      }
+      if (window.__AGY_SCROLL_AC__) {
+        try { window.__AGY_SCROLL_AC__.abort(); } catch (e) {}
+      }
+      if (window.__AGY_MODAL_AC__) {
+        try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
+        window.__AGY_MODAL_AC__ = null;
+      }
     }
     window.__AGY_HOLE_EL__ = null;
     window.__AGY_SIDE_EL__ = null;
@@ -1890,20 +1958,18 @@
     window.__AGY_LAST_TOPBAR_EL__ = null;
     window.__AGY_LAST_SIDE_OPEN__ = null;
     window.__AGY_USE_BAKED_GLASS__ = false;
-    if (window.__AGY_SCROLL_AC__) {
-      try { window.__AGY_SCROLL_AC__.abort(); } catch (e) {}
-    }
-    if (window.__AGY_MODAL_AC__) {
-      try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
-      window.__AGY_MODAL_AC__ = null;
-    }
+    releaseVideoDecoder(document.getElementById('agy-live-bg-video'));
     revokeAllAgyBlobs();
-    invalidateStateCache();
+    if (fullTeardown) {
+      invalidateStateCache();
+    }
     window.__AGY_METRICS_STATE__ = null;
     window.__AGY_LAST_METRICS_CSS__ = '';
     document.querySelectorAll('.agy-table-scroll-wrap').forEach((el) => el.classList.remove('agy-table-scroll-wrap'));
     document.querySelectorAll('[data-agy-tbl-wrapped]').forEach((el) => delete el.dataset.agyTblWrapped);
     document.querySelectorAll('[data-agy-has-hole]').forEach((el) => delete el.dataset.agyHasHole);
+    document.querySelectorAll('[data-agy-scroll-bound]').forEach((el) => delete el.dataset.agyScrollBound);
+    document.querySelectorAll('[data-agy-tbo-mounted]').forEach((el) => delete el.dataset.agyTboMounted);
     const liveBgLayer = document.getElementById('agy-live-bg-layer');
     if (liveBgLayer) liveBgLayer.remove();
     const styleEl = document.getElementById('antigravity-custom-theme-active');
@@ -1912,12 +1978,14 @@
     if (metricsEl) metricsEl.remove();
     const fontStyleEl = document.getElementById('agy-greeting-font-style');
     if (fontStyleEl) fontStyleEl.remove();
-    const navBtn = document.getElementById('agy-custom-theme-sidebar-btn');
-    if (navBtn) navBtn.remove();
-    const settingsBtn = document.getElementById('agy-custom-theme-settings-btn');
-    if (settingsBtn) settingsBtn.remove();
-    const modal = document.getElementById('agy-custom-theme-modal-backdrop');
-    if (modal) modal.remove();
+    if (fullTeardown) {
+      const navBtn = document.getElementById('agy-custom-theme-sidebar-btn');
+      if (navBtn) navBtn.remove();
+      const settingsBtn = document.getElementById('agy-custom-theme-settings-btn');
+      if (settingsBtn) settingsBtn.remove();
+      const modal = document.getElementById('agy-custom-theme-modal-backdrop');
+      if (modal) modal.remove();
+    }
     document.querySelectorAll('[data-agy-greeting]').forEach((el) => {
       el.removeAttribute('data-agy-greeting');
       delete el.dataset.agyGreetingOrig;
@@ -1938,13 +2006,19 @@
     }
   }
 
+  function removeCustomTheme() {
+    cleanupThemeDom({ fullTeardown: true });
+  }
+
   window.__ANTIGRAVITY_APPLY_CUSTOM_THEME__ = applyTheme;
   window.__ANTIGRAVITY_REMOVE_CUSTOM_THEME__ = removeCustomTheme;
   window.__ANTIGRAVITY_OPEN_THEME_MODAL__ = openCustomThemeModal;
 
   function bootstrapEngineDom() {
-    applyTheme();
-    mountBootSequence(false);
+    applyTheme({}, { fromBootstrap: true, skipSave: true });
+    if (getState().themeEnabled) {
+      mountBootSequence(false);
+    }
   }
   if (document.body && document.head) {
     bootstrapEngineDom();
@@ -1961,42 +2035,62 @@
   function injectMainSidebarButton() {
     if (document.getElementById('agy-custom-theme-sidebar-btn')) return;
 
+    const anchorLabels = ['Customizations', 'Plugins', 'Automations'];
+    const findAnchorSpan = (root) => {
+      if (!root) return null;
+      const spans = Array.from(root.querySelectorAll('span'));
+      for (const label of anchorLabels) {
+        const hit = spans.find(s => s.textContent?.trim() === label);
+        if (hit) return hit;
+      }
+      return null;
+    };
+
     const navRoot = document.querySelector('[data-testid="sidebar-navigation-items"]');
-    let customSpan = null;
-    if (navRoot) {
-      customSpan = Array.from(navRoot.querySelectorAll('span')).find(s => s.textContent?.trim() === 'Customizations') || null;
-    }
+    let customSpan = findAnchorSpan(navRoot);
     if (!customSpan) {
       const sidebars = document.querySelectorAll('.bg-sidebar');
       for (let i = 0; i < sidebars.length; i++) {
-        const found = Array.from(sidebars[i].querySelectorAll('span')).find(s => s.textContent?.trim() === 'Customizations');
+        const found = findAnchorSpan(sidebars[i]);
         if (found) {
           customSpan = found;
           break;
         }
       }
     }
-    if (!customSpan) return;
 
-    const row = customSpan.closest('a, button, div[role="button"], .group\\/headerbtn') || customSpan.parentElement;
+    const row = customSpan
+      ? (customSpan.closest('a, button, div[role="button"], .group\\/headerbtn') || customSpan.parentElement)
+      : (navRoot && navRoot.lastElementChild);
     if (!row || !row.parentNode) return;
 
     const btn = document.createElement('button');
     btn.id = 'agy-custom-theme-sidebar-btn';
     btn.type = 'button';
-    btn.className = 'w-full flex items-center gap-2.5 px-3 py-1.5 text-sm font-medium text-muted-foreground hover:text-foreground rounded-lg transition-colors cursor-pointer select-none';
+    btn.className = 'agy-button agy-button-custom inline-flex items-center font-medium transition-colors select-none outline-none cursor-pointer group/sidebar-button @container/sidebar-button font-normal rounded-lg py-1.5 flex-grow w-full justify-start min-w-0 gap-2 px-2.5 overflow-hidden bg-transparent text-foreground hover:bg-sidebar-muted';
     btn.style.cssText = 'text-align: left;';
     btn.innerHTML = `
       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
       <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Custom theme</span>
+      <span id="agy-sidebar-power-pill" role="switch" aria-checked="true" title="Toggle Custom Theme ON/OFF" style="font-size:10px; font-weight:700; letter-spacing:0.05em; padding:1.5px 7px; border-radius:9999px; cursor:pointer; flex-shrink:0; transition:all 0.15s ease;">ON</span>
     `;
 
     row.parentNode.insertBefore(btn, row.nextSibling);
+
+    const pill = btn.querySelector('#agy-sidebar-power-pill');
+    if (pill) {
+      pill.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        applyTheme({ themeEnabled: !getState().themeEnabled });
+      });
+    }
 
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       window.__ANTIGRAVITY_OPEN_THEME_MODAL__();
     });
+    syncUiPowerState();
   }
 
   function injectSettingsModalButton() {
@@ -2355,6 +2449,7 @@
   window.__ANTIGRAVITY_TEST_TASK_VOICE__ = () => playRandomTaskVoice(true);
 
   function syncTaskCompletionVoice() {
+    if (!getState().themeEnabled) return;
     if (location.href !== taskVoiceState.lastUrl) {
       taskVoiceState.lastUrl = location.href;
       taskVoiceState.urlChangedAt = Date.now();
@@ -2394,6 +2489,13 @@
   }
 
   function tick(forceMetrics = false) {
+    const st = getState();
+    injectMainSidebarButton();
+    injectSettingsModalButton();
+    syncUiPowerState(st);
+    if (!st.themeEnabled) {
+      return;
+    }
     const activeShell = findActiveShell();
     if (activeShell) {
       const liveLayer = document.getElementById('agy-live-bg-layer');
@@ -2401,8 +2503,6 @@
         applyTheme({}, { skipSave: true });
       }
     }
-    injectMainSidebarButton();
-    injectSettingsModalButton();
     hookSidebarScroll();
     hookShellMetrics(forceMetrics);
     syncMarkdownTableWrappers();
@@ -2445,7 +2545,7 @@
   window.__AGY_INTERNAL__ = {
     THEMES, BOOT_ASSETS, THEME_KEYS, DEFAULT_THEME_KEY,
     STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_DIMMING,
-    STORAGE_WP_ENABLED, STORAGE_WP_MODE, STORAGE_CUSTOM_WP, STORAGE_CUSTOM_VIDEO,
+    STORAGE_ENABLED, STORAGE_WP_ENABLED, STORAGE_WP_MODE, STORAGE_CUSTOM_WP, STORAGE_CUSTOM_VIDEO,
     STORAGE_TASK_VOICE_ENABLED, STORAGE_TASK_VOICE_VOL, STORAGE_CUSTOM_GREETINGS,
     STORAGE_USER_AVATAR, STORAGE_AGENT_AVATAR, STORAGE_GLASS_BLUR,
     STORAGE_AVATAR_SIZE, STORAGE_AVATAR_RADIUS, STORAGE_BOOT_INTRO,
@@ -2456,7 +2556,7 @@
     normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl,
     findActiveShell, clearRevealRaf, clearBootTimers, stopBootAudio,
     teardownBootOverlay, scheduleRevealWhenReady, applyTheme,
-    syncEmptyGreeting, playOneShotTaskAudio, playRandomTaskVoice,
+    syncEmptyGreeting, syncUiPowerState, playOneShotTaskAudio, playRandomTaskVoice,
     mountBootSequence, triggerSketchBloomReveal
   };
 

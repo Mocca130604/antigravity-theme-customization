@@ -7,6 +7,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     STORAGE_BUBBLE,
     STORAGE_INPUT,
     STORAGE_DIMMING,
+    STORAGE_ENABLED,
     STORAGE_WP_ENABLED,
     STORAGE_WP_MODE,
     STORAGE_CUSTOM_WP,
@@ -37,6 +38,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     sanitizeCssUrl,
     applyTheme,
     syncEmptyGreeting,
+    syncUiPowerState,
     playOneShotTaskAudio,
     playRandomTaskVoice,
     mountBootSequence,
@@ -94,7 +96,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <span style="font-size: 17px; font-weight: 600; color: #f4f4f5; letter-spacing: -0.2px;">Custom Theme Studio</span>
               <span id="agy-custom-theme-badge" style="font-size: 11.5px; padding: 2.5px 9px; border-radius: 9999px; background: rgba(224, 142, 85, 0.2); color: #e08e55; font-weight: 500; border: 1px solid rgba(224, 142, 85, 0.3);">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
             </div>
-            <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <button id="agy-studio-master-toggle" type="button" role="switch" aria-checked="true" style="padding: 5px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: #f4f4f5; transition: all 0.15s ease;">Theme: ON</button>
+              <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+            </div>
           </div>
           <div id="agy-theme-modal-body" style="flex: 1; overflow-y: auto; height: 100%;"></div>
         </div>
@@ -107,6 +112,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
       backdrop.querySelector('#agy-theme-modal-close-btn').addEventListener('click', () => {
         backdrop.style.display = 'none';
+      });
+      backdrop.querySelector('#agy-studio-master-toggle').addEventListener('click', () => {
+        applyTheme({ themeEnabled: !getState().themeEnabled });
       });
       if (window.__AGY_MODAL_AC__) {
         try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
@@ -122,6 +130,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     backdrop.style.display = 'flex';
     const body = backdrop.querySelector('#agy-theme-modal-body');
     renderThemePanels(body);
+    syncUiPowerState();
   }
 
   function renderThemePanels(container) {
@@ -132,6 +141,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     container.innerHTML = `
       <div id="agy-theme-scroll-container" style="padding: 24px 32px 48px 32px; max-width: 860px; margin: 0 auto; overflow-y: auto; height: 100%; color: #f4f4f5;">
+        <div id="agy-studio-off-banner" style="display: ${st.themeEnabled ? 'none' : 'flex'}; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 11px 16px; margin-bottom: 14px;">
+          <span style="font-size: 12.5px; color: #e4e4e7;">Custom Theme is currently <strong>OFF</strong> (using default Antigravity UI). Your settings are preserved.</span>
+          <button id="agy-banner-turn-on" type="button" style="padding: 5px 12px; border-radius: 8px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer; white-space: nowrap;">Turn ON</button>
+        </div>
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
@@ -154,11 +167,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <span id="agy-blur-val" style="min-width: 30px; text-align: right;">${st.glassBlur}px</span>
               </label>
               <div style="display: inline-flex; border-radius: 8px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.28);">
-                <button id="agy-mode-image" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Ảnh tĩnh</button>
-                <button id="agy-mode-video" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Video động</button>
+                <button id="agy-mode-image" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Static Image</button>
+                <button id="agy-mode-video" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Live Video</button>
               </div>
               <label style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Chọn Ảnh / Video
+                Upload Image / Video
                 <input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
               </label>
               <button id="agy-export-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
@@ -180,59 +193,59 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Vẽ nét → Loang màu
+                Sketch → Bloom Reveal
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Câu chào Custom
+                Custom Greeting
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-task-voice-toggle" type="checkbox" ${st.taskVoiceEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Voice xong Task
+                Task Completion Voice
               </label>
               <span id="agy-upload-status" style="font-size: 11.5px; color: #93c5fd;"></span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Tùy chỉnh Voice &amp; Câu chào ▾
+                Voice &amp; Greetings ▾
               </button>
               <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
                 Replay Intro
               </button>
               <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Replay Vẽ Nền
+                Replay Reveal
               </button>
             </div>
           </div>
           <div id="agy-custom-vg-box" style="display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Voice báo xong Task (Random)</span>
+                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Task Completion Voice (Random)</span>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <button id="agy-task-voice-test" type="button" title="Nghe thử ngẫu nhiên" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">🎲 Test</button>
+                  <button id="agy-task-voice-test" type="button" title="Preview random voice" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">🎲 Test</button>
                   <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
-                    Thêm Voice
+                    Add Voice
                     <input id="agy-task-voice-upload" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display: none;" />
                   </label>
                 </div>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 11.5px; color: #a1a1aa;">Âm lượng</span>
+                <span style="font-size: 11.5px; color: #a1a1aa;">Volume</span>
                 <input id="agy-task-voice-vol" type="range" min="0" max="100" value="${st.taskVoiceVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-task-voice-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.taskVoiceVol}%</span>
               </div>
               <div id="agy-task-voice-list" style="display: flex; flex-direction: column; gap: 5px; max-height: 112px; overflow-y: auto;"></div>
-              <div style="font-size: 11px; color: #71717a;">Chỉ tạo Audio khi tác vụ vừa xong rồi tự hủy (0 MB RAM khi rảnh).</div>
+              <div style="font-size: 11px; color: #71717a;">Audio is created only when a task completes and disposed immediately (0 MB RAM when idle).</div>
             </div>
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Câu chào Custom (mỗi dòng 1 câu)</span>
+                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Custom Greetings (one per line)</span>
                 <span id="agy-greeting-msg" style="font-size: 11px; color: #93c5fd;"></span>
               </div>
-              <textarea id="agy-greeting-lines" rows="4" placeholder="Nhập câu chào riêng của bạn (mỗi dòng 1 câu)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
+              <textarea id="agy-greeting-lines" rows="4" placeholder="Enter your custom greetings (one per line)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
               <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                <button id="agy-greeting-reset" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Xóa hết</button>
-                <button id="agy-greeting-save" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Lưu câu chào</button>
+                <button id="agy-greeting-reset" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Clear All</button>
+                <button id="agy-greeting-save" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Save Greetings</button>
               </div>
             </div>
           </div>
@@ -396,6 +409,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    const bannerTurnOn = container.querySelector('#agy-banner-turn-on');
+    if (bannerTurnOn) {
+      bannerTurnOn.addEventListener('click', () => {
+        applyTheme({ themeEnabled: true });
+      });
+    }
+
     const slider = container.querySelector('#agy-dim-slider');
     const valLabel = container.querySelector('#agy-dim-val');
     slider.addEventListener('input', (e) => {
@@ -442,7 +462,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         syncModeButtons('video');
         if (wpToggle) wpToggle.checked = true;
         if (uploadStatus) {
-          uploadStatus.textContent = hasVid ? '' : 'Hãy chọn Furina Live hoặc một Video đã lưu bên dưới';
+          uploadStatus.textContent = hasVid ? '' : 'Select a live video preset or a saved video below';
         }
         renderPresetsSection();
       });
@@ -606,7 +626,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (!file) return;
       const isVideo = (file.type && file.type.startsWith('video/')) || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
       const kind = isVideo ? 'video' : 'image';
-      if (uploadStatus) uploadStatus.textContent = isVideo ? 'Đang nạp video...' : 'Đang tối ưu & nạp ảnh nền...';
+      if (uploadStatus) uploadStatus.textContent = isVideo ? 'Uploading video...' : 'Optimizing & uploading image...';
 
       const preparedFile = isVideo ? file : await compressWallpaperImageFile(file, 2560);
       const uploaded = await uploadMediaToServer(preparedFile, isVideo ? 'custom.mp4' : 'custom.webp');
@@ -628,7 +648,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       wpUpload.value = '';
       if (!mediaUrl) {
-        if (uploadStatus) uploadStatus.textContent = 'Không đọc được tệp đã chọn!';
+        if (uploadStatus) uploadStatus.textContent = 'Could not read the selected file!';
         return;
       }
 
@@ -641,11 +661,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (isVideo) {
         applyTheme({ wpMode: 'video', customVideo: mediaUrl, savedVideos: nextList, wpEnabled: true });
         syncModeButtons('video');
-        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Đã chọn lại video đã lưu!' : 'Đã lưu & cập nhật video nền!';
+        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Selected existing saved video!' : 'Saved & updated video wallpaper!';
       } else {
         applyTheme({ wpMode: 'image', customWp: mediaUrl, savedImages: nextList, wpEnabled: true });
         syncModeButtons('image');
-        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Đã chọn lại ảnh đã lưu!' : 'Đã lưu & cập nhật ảnh nền!';
+        if (uploadStatus) uploadStatus.textContent = uploaded && uploaded.duplicate ? 'Selected existing saved image!' : 'Saved & updated image wallpaper!';
       }
       if (wpToggle) wpToggle.checked = true;
       renderPresetsSection();
@@ -779,7 +799,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
+          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -793,6 +813,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     const resetBtn = container.querySelector('#agy-reset-btn');
     resetBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_ENABLED);
       localStorage.removeItem(STORAGE_CUSTOM_WP);
       localStorage.removeItem(STORAGE_CUSTOM_VIDEO);
       localStorage.removeItem(STORAGE_WP_MODE);
@@ -815,6 +836,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       const defTh = THEMES[DEFAULT_THEME_KEY] || {};
       const defMode = defTh.wallpaperVideo ? 'video' : 'image';
       applyTheme({
+        themeEnabled: true,
         themeName: DEFAULT_THEME_KEY,
         bubbleName: DEFAULT_THEME_KEY,
         inputStyle: 'sync',
@@ -896,15 +918,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (!taskVoiceListEl) return;
       const voices = getMediaLibrary('audio');
       if (voices.length === 0) {
-        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">Chưa có file voice nào. Bấm "Thêm Voice" để nạp 1 hoặc nhiều file .mp3/.wav/.ogg/.m4a.</div>`;
+        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">No voice files yet. Click "Add Voice" to load one or more .mp3/.wav/.ogg/.m4a files.</div>`;
         return;
       }
       taskVoiceListEl.innerHTML = voices.map((v, idx) => `
         <div style="display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.03);">
           <span style="font-size: 10.5px; color: #93c5fd; min-width: 16px;">#${idx + 1}</span>
           <span style="flex: 1; font-size: 11.5px; color: #e4e4e7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(v.name)}">${escapeHtml(v.name)}</span>
-          <button type="button" class="agy-tv-play-btn" data-url="${escapeHtml(v.url)}" title="Nghe thử" style="padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 10.5px; cursor: pointer;">▶</button>
-          <button type="button" class="agy-tv-del-btn" data-url="${escapeHtml(v.url)}" title="Xóa voice" style="padding: 2px 6px; border-radius: 5px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 10.5px; cursor: pointer;">✕</button>
+          <button type="button" class="agy-tv-play-btn" data-url="${escapeHtml(v.url)}" title="Preview" style="padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 10.5px; cursor: pointer;">▶</button>
+          <button type="button" class="agy-tv-del-btn" data-url="${escapeHtml(v.url)}" title="Delete voice" style="padding: 2px 6px; border-radius: 5px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.28); color: #fca5a5; font-size: 10.5px; cursor: pointer;">✕</button>
         </div>
       `).join('');
 
@@ -943,7 +965,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       taskVoiceUpload.addEventListener('change', async (e) => {
         const files = Array.from((e.target && e.target.files) || []);
         if (files.length === 0) return;
-        if (uploadStatus) uploadStatus.textContent = `Đang nạp ${files.length} voice...`;
+        if (uploadStatus) uploadStatus.textContent = `Uploading ${files.length} voice(s)...`;
         let nextVoices = getMediaLibrary('audio');
         for (const file of files) {
           const uploaded = await uploadMediaToServer(file, 'task_voice.mp3');
@@ -964,7 +986,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         taskVoiceUpload.value = '';
         applyTheme({ taskVoices: nextVoices, taskVoiceEnabled: true });
         if (taskVoiceToggle) taskVoiceToggle.checked = true;
-        if (uploadStatus) uploadStatus.textContent = `Đã thêm ${files.length} voice (${nextVoices.length} tổng)!`;
+        if (uploadStatus) uploadStatus.textContent = `Added ${files.length} voice(s) (${nextVoices.length} total)!`;
         renderTaskVoiceList();
       });
     }
@@ -973,7 +995,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       customVgToggle.addEventListener('click', () => {
         const isHidden = customVgBox.style.display === 'none';
         customVgBox.style.display = isHidden ? 'grid' : 'none';
-        customVgToggle.textContent = isHidden ? 'Tùy chỉnh Voice & Câu chào ▴' : 'Tùy chỉnh Voice & Câu chào ▾';
+        customVgToggle.textContent = isHidden ? 'Voice & Greetings ▴' : 'Voice & Greetings ▾';
       });
     }
     if (greetingSaveBtn && greetingLinesEl) {
@@ -984,7 +1006,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         window.__AGY_GREETING_NEED_FRESH__ = true;
         syncEmptyGreeting();
         if (greetingMsgEl) {
-          greetingMsgEl.textContent = lines.length > 0 ? `Đã lưu (${lines.length} câu)` : 'Đã xóa câu chào custom';
+          greetingMsgEl.textContent = lines.length > 0 ? `Saved (${lines.length} line${lines.length > 1 ? 's' : ''})` : 'Cleared custom greetings';
           setTimeout(() => { if (greetingMsgEl) greetingMsgEl.textContent = ''; }, 2000);
         }
       });
@@ -996,7 +1018,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         window.__AGY_GREETING_NEED_FRESH__ = true;
         syncEmptyGreeting();
         if (greetingMsgEl) {
-          greetingMsgEl.textContent = 'Đã xóa danh sách câu chào';
+          greetingMsgEl.textContent = 'Cleared greeting list';
           setTimeout(() => { if (greetingMsgEl) greetingMsgEl.textContent = ''; }, 2000);
         }
       });
@@ -1032,7 +1054,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }
       applyTheme(patch);
       if (uploadStatus) {
-        uploadStatus.textContent = isVideo ? 'Đã xóa video khỏi thư viện!' : (isAudio ? 'Đã xóa voice khỏi danh sách!' : 'Đã xóa ảnh khỏi thư viện!');
+        uploadStatus.textContent = isVideo ? 'Removed video from library!' : (isAudio ? 'Removed voice from list!' : 'Removed image from library!');
       }
       if (isAudio) {
         renderTaskVoiceList();
@@ -1056,7 +1078,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       const headerBadge = document.getElementById('agy-custom-theme-badge');
       if (headerBadge) {
-        headerBadge.textContent = `${totalCount} ${isVideoTab ? 'Video' : 'Ảnh'}`;
+        headerBadge.textContent = `${totalCount} ${isVideoTab ? 'Video' : 'Image'}${totalCount !== 1 ? 's' : ''}`;
       }
 
       const builtInHtml = builtInKeys.map((name) => {
@@ -1091,7 +1113,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           : isSameMediaUrl(curSt.customWp, item.url);
         const displayName = item.name || deriveMediaName(item.url, isVideoTab ? 'Saved Video' : 'Saved Image');
         const deleteBtnHtml = `
-          <button type="button" class="agy-saved-delete-btn" data-url="${escapeHtml(item.url)}" title="Xóa khỏi thư viện" style="position: absolute; top: 8px; right: 8px; z-index: 4; width: 24px; height: 24px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(10, 12, 18, 0.72); color: #fca5a5; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color 0.15s ease, border-color 0.15s ease;">
+          <button type="button" class="agy-saved-delete-btn" data-url="${escapeHtml(item.url)}" title="Remove from library" style="position: absolute; top: 8px; right: 8px; z-index: 4; width: 24px; height: 24px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(10, 12, 18, 0.72); color: #fca5a5; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color 0.15s ease, border-color 0.15s ease;">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
           </button>
         `;
@@ -1103,7 +1125,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           `
           : `
             <div style="position: absolute; inset: 0; background-image: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(14,12,12,0.86)), url('${sanitizeCssUrl(resolvedUrl)}'); background-size: cover; background-position: center; pointer-events: none;"></div>
-            <span style="position: absolute; top: 8px; left: 10px; z-index: 3; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; padding: 2px 6px; border-radius: 9999px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(251, 191, 36, 0.35); color: #fde68a;">ẢNH</span>
+            <span style="position: absolute; top: 8px; left: 10px; z-index: 3; font-size: 10px; font-weight: 600; letter-spacing: 0.4px; padding: 2px 6px; border-radius: 9999px; background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(251, 191, 36, 0.35); color: #fde68a;">IMAGE</span>
           `;
 
         return `
@@ -1114,7 +1136,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <span style="position: relative; z-index: 3; font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;">${escapeHtml(displayName)}</span>
             </div>
             <div style="padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 12px; color: #a1a1aa;">${isVideoTab ? 'Video đã lưu' : 'Ảnh tĩnh đã lưu'}</span>
+              <span style="font-size: 12px; color: #a1a1aa;">${isVideoTab ? 'Saved Video' : 'Saved Image'}</span>
               <div class="agy-card-check-slot">${isSelected ? CHECK_SVG : ''}</div>
             </div>
           </div>
@@ -1122,8 +1144,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }).join('');
 
       host.innerHTML = `
-        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets — ${isVideoTab ? 'Video động' : 'Ảnh tĩnh'} (${totalCount})</div>
-        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Live wallpaper mặc định & toàn bộ video nền bạn đã từng chọn.' : 'Preset tĩnh mặc định & toàn bộ ảnh nền bạn đã từng chọn.'}</div>
+        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets — ${isVideoTab ? 'Live Video' : 'Static Image'} (${totalCount})</div>
+        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Built-in live wallpapers & all video backgrounds you have uploaded.' : 'Built-in static presets & all image wallpapers you have uploaded.'}</div>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
           ${builtInHtml}
           ${savedHtml}
@@ -1134,9 +1156,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         card.addEventListener('click', () => {
           const name = card.dataset.name;
           if (isVideoTab) {
-            applyTheme({ themeName: name, bubbleName: name, customVideo: '', wpMode: 'video', wpEnabled: true });
+            applyTheme({ themeEnabled: true, themeName: name, bubbleName: name, customVideo: '', wpMode: 'video', wpEnabled: true });
           } else {
-            applyTheme({ themeName: name, bubbleName: name, customWp: '', wpMode: 'image', wpEnabled: true });
+            applyTheme({ themeEnabled: true, themeName: name, bubbleName: name, customWp: '', wpMode: 'image', wpEnabled: true });
           }
           if (wpToggle) wpToggle.checked = true;
           if (uploadStatus) uploadStatus.textContent = '';
@@ -1169,11 +1191,11 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           const kind = card.dataset.kind || 'image';
           if (!url) return;
           if (kind === 'video') {
-            applyTheme({ wpMode: 'video', customVideo: url, wpEnabled: true });
+            applyTheme({ themeEnabled: true, wpMode: 'video', customVideo: url, wpEnabled: true });
             syncModeButtons('video');
             if (uploadStatus) uploadStatus.textContent = '';
           } else {
-            applyTheme({ wpMode: 'image', customWp: url, wpEnabled: true });
+            applyTheme({ themeEnabled: true, wpMode: 'image', customWp: url, wpEnabled: true });
             syncModeButtons('image');
             if (uploadStatus) uploadStatus.textContent = '';
           }
