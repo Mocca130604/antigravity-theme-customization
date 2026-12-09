@@ -55,7 +55,32 @@ The system operates with two decoupled layers to remain resilient across Antigra
 
 ## Installation & Usage
 
-### Quickest Method on Windows: Interactive Launcher
+### One-Prompt AI Install (Inside Antigravity)
+
+Paste this prompt into Antigravity so your agent sets everything up automatically:
+
+```text
+Clone https://github.com/tarsisius-nanda/antigravity-custom-theme-mod, read README.md and SKILL.md, and install this custom theme for Antigravity. On Windows x64, if cargo is not installed, download the prebuilt binaries from the latest GitHub Release into target\release\ and run install.
+```
+
+### Option A: Windows Prebuilt Binaries (No Rust Needed)
+
+1. Clone the repository and download the latest Windows x64 release binaries into `target\release\`:
+
+```powershell
+git clone https://github.com/tarsisius-nanda/antigravity-custom-theme-mod.git
+cd antigravity-custom-theme-mod
+New-Item -ItemType Directory -Force -Path ".\target\release" | Out-Null
+Invoke-WebRequest -Uri "https://github.com/tarsisius-nanda/antigravity-custom-theme-mod/releases/latest/download/agy-theme.exe" -OutFile ".\target\release\agy-theme.exe" -UseBasicParsing
+Invoke-WebRequest -Uri "https://github.com/tarsisius-nanda/antigravity-custom-theme-mod/releases/latest/download/agy-theme-daemon.exe" -OutFile ".\target\release\agy-theme-daemon.exe" -UseBasicParsing
+.\target\release\agy-theme.exe install
+```
+
+2. **Quit Antigravity completely** (right-click the System Tray icon → **Quit**) and reopen it from your Desktop or Start Menu so `--remote-debugging-port=0` takes effect.
+
+### Option B: Build from Source (Windows / macOS / Linux)
+
+#### Quickest Launcher on Windows
 
 Run **`agy-theme.bat`** from the repository root (or from PowerShell):
 
@@ -63,9 +88,9 @@ Run **`agy-theme.bat`** from the repository root (or from PowerShell):
 .\agy-theme.bat install
 ```
 
-If release binaries are not yet built in `target/release/`, `agy-theme.bat` automatically runs `cargo build --release` on first run.
+If release binaries are not yet built in `target/release/`, `agy-theme.bat` automatically runs `cargo build --release` on first run (on Windows without Visual Studio C++ Build Tools, install Rust with `rustup-init -y --default-toolchain stable-x86_64-pc-windows-gnu`).
 
-### Manual Build & CLI Setup
+#### Manual Build & CLI Setup
 
 1. **Build Release Binaries:**
 

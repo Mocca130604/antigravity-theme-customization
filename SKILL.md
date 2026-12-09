@@ -30,13 +30,16 @@ Creates and applies custom glassmorphic themes (wallpapers, cohesive palettes, c
    - Save wallpaper under `themes/assets/<slug>.webp` (or `.png`), optional SVG stickers/corners, and optional `userAvatar` / `agentAvatar` files under `themes/assets/`.
    - Add a new entry in `themes/themes.json` referencing `"assets/<filename>"` (keep existing sample presets unless asked to remove them).
    - Never hardcode personal OS paths (`C:\Users\...`, `/Users/...`, `/home/...`) in JSON, JS, Rust, or scripts.
-4. **Compile & syntax-check payload**
-   - Run `.\target\release\agy-theme.exe build` (or `cargo build --release` first if binaries are missing).
-   - Run `node --check dist/theme_payload.js` to ensure zero syntax issues.
+4. **Ensure binaries & build payload**
+   - Check if `target/release/agy-theme.exe` / `target/release/agy-theme-daemon.exe` (or `agy-theme` / `agy-theme-daemon` on Unix) exist.
+   - **Windows x64 fast path (no Rust needed):** If binaries and `cargo` are missing on Windows x64, download `agy-theme.exe` and `agy-theme-daemon.exe` from `https://github.com/tarsisius-nanda/antigravity-custom-theme-mod/releases/latest/download/` into `target/release/`.
+   - **Building from source:** Run `cargo build --release` (on Windows without MSVC Build Tools, install `rustup` with `--default-toolchain stable-x86_64-pc-windows-gnu`).
+   - Run `.\target\release\agy-theme.exe build` (or `./target/release/agy-theme build` on Unix) and optionally `node --check dist/theme_payload.js` if Node.js is available.
 5. **Run / hot-reload daemon**
    - **Windows:** `.\target\release\agy-theme.exe install` (or `agy-theme.bat install` / `powershell -ExecutionPolicy Bypass -File scripts/install-win.ps1`)
    - **macOS / Linux:** `bash scripts/install-unix.sh` (or `--foreground` for interactive testing)
    - If the daemon is already running, rebuilding `dist/theme_payload.js` triggers automatic hot-reload via `(modified, len)` stamp check.
+   - If `DevToolsActivePort` is not active yet after first install, inform the user to **quit Antigravity completely (System Tray -> Quit)** and reopen it from Desktop / Start Menu so `--remote-debugging-port=0` takes effect.
 6. **Verify live via CDP**
    - Run `.\target\release\agy-theme.exe verify` while Antigravity is open.
    - Confirm `themeActive: true`, `hasLiveBlurRule: false`, `hasSelectorCount: 0`, `settingsTriggerPresent: true`, valid `.agy-shell` background, and readable composer pills before reporting success.
