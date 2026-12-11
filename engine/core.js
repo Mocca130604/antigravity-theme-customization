@@ -2283,6 +2283,20 @@
       .agy-overlay .agy-overlay-item[data-highlighted] {
         background: ${hoverCol} !important;
       }
+      /* Queued Messages, Interaction Takeover & Floating Composer Pill Cards */
+      [data-testid="queued-messages-card"],
+      [data-testid="interaction-takeover-card"],
+      .agy-takeover-frame,
+      .agy-floating-composer-pill {
+        background: ${mainTheme.inputCardBg || modalBg} !important;
+        background-color: ${modalBg} !important;
+        border: 1px solid ${borderCol} !important;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48) !important;
+      }
+      [data-testid="queued-messages-card"] button:hover,
+      [data-testid="interaction-takeover-card"] button:hover {
+        background: ${hoverCol} !important;
+      }
       [role="menuitem"]:hover,
       [role="menuitem"][data-highlighted],
       [role="option"]:hover,
