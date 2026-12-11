@@ -8,6 +8,7 @@
   if (window.__AGY_MOD_VER__ !== BUILD_VER) {
     window.__AGY_MOD_VER__ = BUILD_VER;
     window.__AGY_LOADED_MODS__ = {};
+    window.__AGY_PACK_SVG_CACHE__ = new Map();
   }
 
   function loadLazyModule(name) {
@@ -68,9 +69,179 @@
   const STORAGE_SKETCH_REVEAL = 'agy_sketch_reveal_v3';
   const STORAGE_TAWA_GREETING = 'agy_tawa_greeting_v3';
   const STORAGE_ENABLED = 'agy_theme_enabled_v3';
+  const STORAGE_PRISM_CARET = 'agy_prism_caret_v1';
+  const STORAGE_PRISM_RIPPLE = 'agy_prism_ripple_v1';
+  const STORAGE_PRISM_INK = 'agy_prism_ink_v1';
+  const STORAGE_PRISM_CODE_FOLD = 'agy_prism_code_fold_v1';
+  const STORAGE_PRISM_CORNER = 'agy_prism_corner_v1';
+  const STORAGE_PRISM_MASCOT = 'agy_prism_mascot_v1';
+  const STORAGE_PRISM_MASCOT_TYPE = 'agy_prism_mascot_type_v1';
+  const STORAGE_PRISM_VIAL = 'agy_prism_vial_v1';
+  const STORAGE_PRISM_TRANSLATE = 'agy_prism_translate_v1';
+  const STORAGE_BOOT_STYLE = 'agy_boot_style_v1';
+  const STORAGE_BOOT_VOICE_LANG = 'agy_boot_voice_lang_v1';
+  const STORAGE_CUSTOM_BOOT_BG = 'agy_custom_boot_bg_v1';
+  const STORAGE_CUSTOM_MASCOTS = 'agy_custom_mascots_v1';
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
 
   const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  const MASCOT_CATALOG = [];
+
+  function sanitizeMascotSvg(raw) {
+    const str = String(raw || '').trim();
+    if (!str) return '';
+    const match = str.match(/<svg[\s\S]*?<\/svg>/i);
+    if (!match) return '';
+    let svg = match[0];
+    svg = svg.replace(/<script[\s\S]*?<\/script>/gi, '');
+    svg = svg.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '');
+    svg = svg.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    svg = svg.replace(/javascript:/gi, '');
+    if (!/viewBox=/i.test(svg)) {
+      svg = svg.replace(/<svg/i, '<svg viewBox="0 0 16 14"');
+    }
+    return svg;
+  }
+
+  function getCustomMascots() {
+    // Wipe legacy heavy localStorage custom mascots; companions are now served lazily per-folder from assets/companions
+    try { localStorage.removeItem(STORAGE_CUSTOM_MASCOTS); } catch (e) {}
+    return [];
+  }
+
+  function resolvePackMascotFile(id) {
+    const s = String(id || '');
+    if (!s.startsWith('pack_')) return '';
+    const rest = s.slice(5);
+    const sep = rest.indexOf('__');
+    if (sep <= 0) return '';
+    const folder = rest.slice(0, sep);
+    const slug = rest.slice(sep + 2);
+    if (!folder || !slug || folder.includes('..') || slug.includes('..')) return '';
+    return `assets/companions/${folder}/${slug}.svg`;
+  }
+
+  function formatPackMascotName(id) {
+    const rest = String(id || '').replace(/^pack_/, '');
+    const sep = rest.indexOf('__');
+    const slug = sep >= 0 ? rest.slice(sep + 2) : rest;
+    return slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) || 'Anime Companion';
+  }
+
+  function fetchPackMascotSvg(id) {
+    const cache = window.__AGY_PACK_SVG_CACHE__ || (window.__AGY_PACK_SVG_CACHE__ = new Map());
+    if (cache.has(id)) return Promise.resolve(cache.get(id));
+    const rel = resolvePackMascotFile(id);
+    if (!rel) return Promise.resolve('');
+    const url = resolveMediaUrl(rel);
+    if (!url) return Promise.resolve('');
+    const bustUrl = `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(BUILD_VER)}`;
+    return fetch(bustUrl)
+      .then((r) => (r.ok ? r.text() : ''))
+      .then((txt) => {
+        const clean = sanitizeMascotSvg(txt);
+        if (clean) cache.set(id, clean);
+        return clean;
+      })
+      .catch(() => '');
+  }
+
+  function loadCompanionPackManifest() {
+    if (window.__AGY_COMPANION_MANIFEST__) {
+      return Promise.resolve(window.__AGY_COMPANION_MANIFEST__);
+    }
+    const url = resolveMediaUrl('assets/companions/manifest.json');
+    if (!url) return Promise.resolve({ folders: [], items: [] });
+    return fetch(url)
+      .then((r) => (r.ok ? r.json() : { folders: [], items: [] }))
+      .then((data) => {
+        const normalized = (data && Array.isArray(data.folders) && Array.isArray(data.items))
+          ? data
+          : { folders: [], items: [] };
+        window.__AGY_COMPANION_MANIFEST__ = normalized;
+        return normalized;
+      })
+      .catch(() => ({ folders: [], items: [] }));
+  }
+
+  function saveCustomMascots(list) {
+    try {
+      localStorage.setItem(STORAGE_CUSTOM_MASCOTS, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  function addCustomMascot({ name, svg, img }) {
+    const cleanName = String(name || 'Custom Pixel').trim().slice(0, 28) || 'Custom Pixel';
+    const cleanSvg = svg ? sanitizeMascotSvg(svg) : '';
+    const cleanImg = (!cleanSvg && img && /^data:image\/(png|webp|gif|jpeg|svg\+xml);base64,/i.test(String(img)))
+      ? String(img)
+      : '';
+    if (!cleanSvg && !cleanImg) return null;
+    const item = {
+      id: `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName,
+      category: 'custom',
+      custom: true,
+      svg: cleanSvg || undefined,
+      img: cleanImg || undefined
+    };
+    const next = [...getCustomMascots(), item];
+    saveCustomMascots(next);
+    invalidateStateCache();
+    return item;
+  }
+
+  function addCustomMascotsBatch(entries) {
+    if (!Array.isArray(entries) || entries.length === 0) return [];
+    const existing = getCustomMascots();
+    const added = [];
+    const baseTs = Date.now().toString(36);
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i] || {};
+      const cleanName = String(e.name || 'Custom Pixel').trim().slice(0, 28) || 'Custom Pixel';
+      const cleanSvg = e.svg ? sanitizeMascotSvg(e.svg) : '';
+      const cleanImg = (!cleanSvg && e.img && /^data:image\/(png|webp|gif|jpeg|svg\+xml);base64,/i.test(String(e.img)))
+        ? String(e.img)
+        : '';
+      if (!cleanSvg && !cleanImg) continue;
+      added.push({
+        id: `custom_${baseTs}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+        name: cleanName,
+        category: 'custom',
+        custom: true,
+        svg: cleanSvg || undefined,
+        img: cleanImg || undefined
+      });
+    }
+    if (added.length > 0) {
+      saveCustomMascots([...existing, ...added]);
+      invalidateStateCache();
+    }
+    return added;
+  }
+
+  function removeCustomMascot(id) {
+    const next = getCustomMascots().filter((m) => m.id !== id);
+    saveCustomMascots(next);
+    invalidateStateCache();
+    if (getState().prismMascotType === id) {
+      applyTheme({ prismMascotType: 'ryo_face' });
+    }
+  }
+
+  function getAllMascots() {
+    return [...MASCOT_CATALOG, ...getCustomMascots()];
+  }
+
+  function renderMascotVisual(m) {
+    if (!m) return '';
+    if (m.svg) return m.svg;
+    if (m.img) {
+      return `<img src="${m.img}" alt="${escapeHtml(m.name || '')}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none;" />`;
+    }
+    return '';
+  }
 
   const INPUT_STYLES = {
     'sync': {
@@ -370,12 +541,48 @@
     const themeEnabled = localStorage.getItem(STORAGE_ENABLED) !== null
       ? localStorage.getItem(STORAGE_ENABLED) !== 'false'
       : (init.themeEnabled !== undefined ? init.themeEnabled : true);
+    const prismSmoothCaret = localStorage.getItem(STORAGE_PRISM_CARET) !== null
+      ? localStorage.getItem(STORAGE_PRISM_CARET) !== 'false'
+      : (init.prismSmoothCaret !== undefined ? init.prismSmoothCaret : true);
+    const prismClickRipple = localStorage.getItem(STORAGE_PRISM_RIPPLE) !== null
+      ? localStorage.getItem(STORAGE_PRISM_RIPPLE) !== 'false'
+      : (init.prismClickRipple !== undefined ? init.prismClickRipple : true);
+    const prismInkStream = localStorage.getItem(STORAGE_PRISM_INK) !== null
+      ? localStorage.getItem(STORAGE_PRISM_INK) !== 'false'
+      : (init.prismInkStream !== undefined ? init.prismInkStream : true);
+    const prismCodeFold = localStorage.getItem(STORAGE_PRISM_CODE_FOLD) !== null
+      ? localStorage.getItem(STORAGE_PRISM_CODE_FOLD) !== 'false'
+      : (init.prismCodeFold !== undefined ? init.prismCodeFold : true);
+    const prismMascot = localStorage.getItem(STORAGE_PRISM_MASCOT) !== null
+      ? localStorage.getItem(STORAGE_PRISM_MASCOT) !== 'false'
+      : (init.prismMascot !== undefined ? init.prismMascot : true);
+    const rawMascotType = localStorage.getItem(STORAGE_PRISM_MASCOT_TYPE) ?? init.prismMascotType ?? 'pack_bocchi-the-rock__ryo-yamada';
+    const validMascotIds = getAllMascots().map((m) => m.id).concat(['off']);
+    const isPackId = typeof rawMascotType === 'string' && Boolean(resolvePackMascotFile(rawMascotType));
+    const prismMascotType = (isPackId || rawMascotType === 'off') ? rawMascotType : 'pack_bocchi-the-rock__ryo-yamada';
+    const prismContextVial = localStorage.getItem(STORAGE_PRISM_VIAL) !== null
+      ? localStorage.getItem(STORAGE_PRISM_VIAL) !== 'false'
+      : (init.prismContextVial !== undefined ? init.prismContextVial : true);
+    const prismThoughtTranslator = localStorage.getItem(STORAGE_PRISM_TRANSLATE) !== null
+      ? localStorage.getItem(STORAGE_PRISM_TRANSLATE) !== 'false'
+      : (init.prismThoughtTranslator !== undefined ? init.prismThoughtTranslator : true);
+    const rawCorner = localStorage.getItem(STORAGE_PRISM_CORNER) ?? init.prismCornerStyle ?? 'balanced';
+    const prismCornerStyle = (rawCorner === 'sharp' || rawCorner === 'round') ? rawCorner : 'balanced';
+    const rawBootStyle = localStorage.getItem(STORAGE_BOOT_STYLE) ?? init.bootStyle ?? 'chill';
+    const validBootStyles = ['chill', 'minimal', 'cyber', 'glass', 'curtain', 'ripple', 'typewriter', 'aurora', 'vinyl'];
+    const bootStyle = validBootStyles.includes(rawBootStyle) ? rawBootStyle : 'chill';
+    const rawBootLang = localStorage.getItem(STORAGE_BOOT_VOICE_LANG) ?? init.bootVoiceLang ?? 'ja';
+    const bootVoiceLang = (rawBootLang === 'en' || rawBootLang === 'mix') ? rawBootLang : 'ja';
+    const customBootBg = localStorage.getItem(STORAGE_CUSTOM_BOOT_BG) ?? init.customBootBg ?? '';
     const cached = {
       themeEnabled, themeName, bubbleName, inputStyle, dimming, wpEnabled, wpMode,
       customWp, customVideo, savedImages, savedVideos,
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
-      bootIntro, sketchReveal, tawaGreeting
+      bootIntro, sketchReveal, tawaGreeting,
+      prismSmoothCaret, prismClickRipple, prismInkStream, prismCodeFold, prismMascot, prismMascotType, prismContextVial,
+      prismThoughtTranslator, prismCornerStyle,
+      bootStyle, bootVoiceLang, customBootBg
     };
     window.__AGY_STATE_CACHE__ = cached;
     return cached;
@@ -1078,6 +1285,42 @@
       }
       if (overrides.avatarRadius !== undefined) {
         localStorage.setItem(STORAGE_AVATAR_RADIUS, String(overrides.avatarRadius));
+      }
+      if (overrides.prismSmoothCaret !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_CARET, String(st.prismSmoothCaret));
+      }
+      if (overrides.prismClickRipple !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_RIPPLE, String(st.prismClickRipple));
+      }
+      if (overrides.prismInkStream !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_INK, String(st.prismInkStream));
+      }
+      if (overrides.prismCodeFold !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_CODE_FOLD, String(st.prismCodeFold));
+      }
+      if (overrides.prismMascot !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_MASCOT, String(st.prismMascot));
+      }
+      if (overrides.prismMascotType !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_MASCOT_TYPE, String(st.prismMascotType));
+      }
+      if (overrides.prismContextVial !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_VIAL, String(st.prismContextVial));
+      }
+      if (overrides.prismThoughtTranslator !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_TRANSLATE, String(st.prismThoughtTranslator));
+      }
+      if (overrides.prismCornerStyle !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_CORNER, String(st.prismCornerStyle));
+      }
+      if (overrides.bootStyle !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_STYLE, String(st.bootStyle));
+      }
+      if (overrides.bootVoiceLang !== undefined) {
+        localStorage.setItem(STORAGE_BOOT_VOICE_LANG, String(st.bootVoiceLang));
+      }
+      if (overrides.customBootBg !== undefined) {
+        localStorage.setItem(STORAGE_CUSTOM_BOOT_BG, String(st.customBootBg || ''));
       }
     } catch (e) {}
     window.__AGY_STATE_CACHE__ = st;
@@ -1832,6 +2075,7 @@
     syncTitleBarOverlay(st);
     scheduleTitleBarSync(st);
     syncEmptyGreeting(st);
+    try { syncPrismAddons(st, mainTheme); } catch (e) {}
     syncUiPowerState(st);
     if (overrides.themeEnabled === true) {
       hookShellMetrics(true);
@@ -1855,6 +2099,10 @@
         pill.style.color = '#a1a1aa';
         pill.style.border = '1px solid rgba(255, 255, 255, 0.16)';
       }
+    }
+    const masterSwitch = document.getElementById('agy-studio-master-switch');
+    if (masterSwitch) {
+      masterSwitch.checked = isOn;
     }
     const modalToggle = document.getElementById('agy-studio-master-toggle');
     if (modalToggle) {
@@ -1905,7 +2153,935 @@
     });
   }
 
+  function teardownPrismAddons() {
+    if (window.__AGY_PRISM_AC__) {
+      try { window.__AGY_PRISM_AC__.abort(); } catch (e) {}
+      window.__AGY_PRISM_AC__ = null;
+    }
+    if (window.__AGY_PRISM_CODE_OBS__) {
+      try { window.__AGY_PRISM_CODE_OBS__.disconnect(); } catch (e) {}
+      window.__AGY_PRISM_CODE_OBS__ = null;
+    }
+    if (window.__AGY_PRISM_CODE_TIMER__) {
+      clearTimeout(window.__AGY_PRISM_CODE_TIMER__);
+      window.__AGY_PRISM_CODE_TIMER__ = 0;
+    }
+    if (window.__AGY_PRISM_MASCOT_IDLE__) {
+      clearTimeout(window.__AGY_PRISM_MASCOT_IDLE__);
+      window.__AGY_PRISM_MASCOT_IDLE__ = 0;
+    }
+    if (window.__AGY_PRISM_MASCOT_POS__) {
+      clearInterval(window.__AGY_PRISM_MASCOT_POS__);
+      window.__AGY_PRISM_MASCOT_POS__ = 0;
+    }
+    if (window.__AGY_PRISM_VIAL_TIMER__) {
+      clearInterval(window.__AGY_PRISM_VIAL_TIMER__);
+      window.__AGY_PRISM_VIAL_TIMER__ = 0;
+    }
+    if (window.__AGY_PRISM_MASCOT_RO__) {
+      try { window.__AGY_PRISM_MASCOT_RO__.disconnect(); } catch (e) {}
+      window.__AGY_PRISM_MASCOT_RO__ = null;
+    }
+    if (window.__AGY_PRISM_ADV_OBS__) {
+      try { window.__AGY_PRISM_ADV_OBS__.disconnect(); } catch (e) {}
+      window.__AGY_PRISM_ADV_OBS__ = null;
+    }
+    if (window.__AGY_PRISM_ADV_TIMER__) {
+      clearTimeout(window.__AGY_PRISM_ADV_TIMER__);
+      window.__AGY_PRISM_ADV_TIMER__ = 0;
+    }
+    const prismStyle = document.getElementById('agy-prism-addons-style');
+    if (prismStyle) prismStyle.remove();
+    const caret = document.getElementById('agy-prism-caret');
+    if (caret) caret.remove();
+    const mascot = document.getElementById('agy-prism-mascot');
+    if (mascot) mascot.remove();
+    const vial = document.getElementById('agy-prism-vial');
+    if (vial) vial.remove();
+    const vialPop = document.getElementById('agy-prism-vial-pop');
+    if (vialPop) vialPop.remove();
+    const pBtn = document.getElementById('agy-prism-periodic-btn');
+    if (pBtn) pBtn.remove();
+    const pModal = document.getElementById('agy-prism-periodic-modal');
+    if (pModal) pModal.remove();
+    const omniBtn = document.getElementById('agy-prism-omni-btn');
+    if (omniBtn) omniBtn.remove();
+    const omniModal = document.getElementById('agy-prism-omni-modal');
+    if (omniModal) omniModal.remove();
+    document.querySelectorAll('.agy-prism-tr-btn, .agy-prism-tr-box, .agy-prism-omni-chip').forEach((el) => el.remove());
+    document.querySelectorAll('[data-agy-prism-tr-bound]').forEach((el) => delete el.dataset.agyPrismTrBound);
+    document.querySelectorAll('[data-agy-prism-omni-bound]').forEach((el) => delete el.dataset.agyPrismOmniBound);
+    document.querySelectorAll('.agy-prism-ripple').forEach((el) => el.remove());
+    document.querySelectorAll('.agy-prism-fold-btn').forEach((el) => el.remove());
+    document.querySelectorAll('.agy-prism-code-folded').forEach((el) => el.classList.remove('agy-prism-code-folded'));
+    document.querySelectorAll('[data-agy-prism-fold-bound]').forEach((el) => delete el.dataset.agyPrismFoldBound);
+  }
+
+  function syncPrismAddons(st, mainTheme) {
+    teardownPrismAddons();
+    if (!st || !st.themeEnabled) return;
+    const primary = (mainTheme && mainTheme.primary) || '#3b82f6';
+    const radiusMap = { sharp: '6px', balanced: '12px', round: '18px' };
+    const rad = radiusMap[st.prismCornerStyle] || '12px';
+
+    const modalBg = (mainTheme && mainTheme.modalBg) || 'rgba(8, 16, 38, 0.96)';
+    const modalHdr = (mainTheme && mainTheme.modalHeaderBg) || 'rgba(12, 24, 56, 0.92)';
+    const cardBg = (mainTheme && mainTheme.cardBg) || 'rgba(11, 22, 50, 0.84)';
+    const borderCol = (mainTheme && mainTheme.borderColor) || 'rgba(96, 165, 250, 0.28)';
+    const hoverCol = (mainTheme && mainTheme.sidebarHoverBg) || 'rgba(59, 130, 246, 0.18)';
+
+    let css = `
+      :root { --agy-prism-accent: ${primary}; --agy-prism-radius: ${rad}; }
+      [data-testid="user-message"],
+      [data-testid="agent-response"] pre,
+      .agy-chat-frame { border-radius: var(--agy-prism-radius) !important; }
+
+      /* Native Antigravity Popovers, Tooltips, Timeline Hover Cards, Model Picker Menus & Settings Dialogs */
+      :root, .dark {
+        --popover: ${modalBg};
+        --card: ${modalBg};
+        --glass: ${modalBg};
+        --glass-border: ${borderCol};
+        --surface-elevated: ${modalBg};
+        --surface-popover: ${modalBg};
+        --surface-overlay: ${modalBg};
+      }
+      .agy-overlay,
+      [data-hover-card-popup],
+      .surface-glass,
+      [data-testid="model-selector-panel"],
+      [data-testid="permissions-menu"],
+      [data-testid="context-menu-popup"],
+      [data-testid="context-menu-submenu-popup"],
+      .aux-drawer-popup,
+      .agy-toast,
+      .toast-root,
+      .agy-dialog,
+      [role="menu"],
+      [role="listbox"],
+      [role="tooltip"],
+      [popover],
+      [data-radix-menu-content],
+      [data-radix-popper-content-wrapper] > div,
+      [data-floating-ui-portal] > div,
+      [data-slot="popover-content"],
+      [data-slot="hover-card-content"],
+      [data-slot="tooltip-content"],
+      .bg-popover,
+      .bg-elevated,
+      .bg-surface-elevated,
+      .bg-surface-popover,
+      .bg-surface-overlay,
+      .surface-popover,
+      .surface-tooltip {
+        background: ${modalBg} !important;
+        background-color: ${modalBg} !important;
+        border-color: ${borderCol} !important;
+        box-shadow: 0 16px 44px rgba(0, 0, 0, 0.58) !important;
+      }
+      .agy-overlay .agy-overlay-item:hover,
+      .agy-overlay .agy-overlay-item[data-highlighted] {
+        background: ${hoverCol} !important;
+      }
+      [role="menuitem"]:hover,
+      [role="menuitem"][data-highlighted],
+      [role="option"]:hover,
+      [role="option"][data-highlighted] {
+        background: ${hoverCol} !important;
+      }
+      .settings-modal-container,
+      [role="dialog"]:not(#agy-theme-modal) {
+        background: ${modalBg} !important;
+        border-color: ${borderCol} !important;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65) !important;
+      }
+      .settings-modal-container > div,
+      [role="dialog"]:not(#agy-theme-modal) > div {
+        background-color: transparent !important;
+      }
+      .settings-modal-container > div > div:first-child,
+      [role="dialog"]:not(#agy-theme-modal) > div > div:first-child,
+      .settings-modal-container aside,
+      .settings-modal-container nav,
+      [role="dialog"]:not(#agy-theme-modal) aside,
+      [role="dialog"]:not(#agy-theme-modal) nav {
+        background-color: ${modalHdr} !important;
+        border-color: ${borderCol} !important;
+      }
+      .settings-modal-container > div > div:last-child,
+      [role="dialog"]:not(#agy-theme-modal) > div > div:last-child,
+      .settings-modal-container main,
+      [role="dialog"]:not(#agy-theme-modal) main {
+        background-color: ${modalBg} !important;
+      }
+      .settings-modal-container [class*="bg-zinc-9"],
+      .settings-modal-container [class*="bg-neutral-9"],
+      .settings-modal-container [class*="bg-background"],
+      .settings-modal-container [class*="bg-surface"],
+      .settings-modal-container [class*="bg-sidebar"],
+      .settings-modal-container [class*="bg-card"],
+      .settings-modal-container [class*="bg-[#0"],
+      .settings-modal-container [class*="bg-[#1"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-zinc-9"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-neutral-9"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-background"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-surface"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-sidebar"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-card"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-[#0"],
+      [role="dialog"]:not(#agy-theme-modal) [class*="bg-[#1"] {
+        background-color: ${cardBg} !important;
+        border-color: ${borderCol} !important;
+      }
+    `;
+
+    if (st.prismClickRipple) {
+      css += `
+        @keyframes agyPrismRipple {
+          0% { transform: translate(-50%, -50%) scale(0.15); opacity: 0.38; }
+          100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+        }
+        .agy-prism-ripple {
+          position: fixed;
+          width: 72px;
+          height: 72px;
+          border-radius: 50%;
+          pointer-events: none;
+          z-index: 2147483640;
+          background: radial-gradient(circle, ${primary} 0%, transparent 70%);
+          animation: agyPrismRipple 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          will-change: transform, opacity;
+        }
+      `;
+    }
+
+    if (st.prismSmoothCaret) {
+      css += `
+        #agy-prism-caret {
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 2px;
+          height: 18px;
+          border-radius: 2px;
+          background: ${primary};
+          box-shadow: 0 0 8px ${primary};
+          pointer-events: none;
+          z-index: 2147483635;
+          opacity: 0;
+          transition: transform 75ms cubic-bezier(0.22, 1, 0.36, 1), height 90ms ease, opacity 120ms ease;
+          will-change: transform, opacity;
+        }
+      `;
+    }
+
+    if (st.prismInkStream) {
+      css += `
+        @keyframes agyPrismInkIn {
+          0% { opacity: 0.25; transform: translateY(3px); }
+          100% { opacity: 1; transform: translateY(0); }
+        }
+        [data-testid="agent-response"] p,
+        [data-testid="agent-response"] li {
+          animation: agyPrismInkIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+      `;
+    }
+
+    if (st.prismCodeFold) {
+      css += `
+        .agy-prism-code-folded {
+          max-height: 165px !important;
+          overflow: hidden !important;
+          mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+          -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+        }
+        .agy-prism-fold-btn {
+          position: absolute;
+          top: 6px;
+          right: 44px;
+          z-index: 6;
+          padding: 2px 8px;
+          border-radius: 6px;
+          font-size: 10.5px;
+          font-family: ui-monospace, monospace;
+          color: #e2e8f0;
+          background: rgba(10, 18, 38, 0.84);
+          border: 1px solid rgba(96, 165, 250, 0.28);
+          cursor: pointer;
+          opacity: 0.78;
+          transition: opacity 140ms ease, border-color 140ms ease;
+        }
+        .agy-prism-fold-btn:hover {
+          opacity: 1;
+          border-color: ${primary};
+        }
+      `;
+    }
+
+    if (st.prismMascot && st.prismMascotType !== 'off') {
+      css += `
+        @keyframes agyMascotBob {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-3px); }
+        }
+        @keyframes agyMascotTypeBounce {
+          0%, 100% { transform: translateY(0) scale(1, 1); }
+          35% { transform: translateY(-6px) scale(0.95, 1.07); }
+          70% { transform: translateY(1px) scale(1.06, 0.94); }
+        }
+        @keyframes agyMascotHop {
+          0%, 100% { transform: translateY(0) scale(1); }
+          40% { transform: translateY(-10px) scale(1.08); }
+        }
+        @keyframes agyMascotZzz {
+          0% { opacity: 0; transform: translate(0, 0) scale(0.8); }
+          40% { opacity: 0.9; }
+          100% { opacity: 0; transform: translate(8px, -14px) scale(1.1); }
+        }
+        @keyframes agyMascotPopFx {
+          0% { opacity: 0.95; transform: translate(-50%, 0) scale(0.85); }
+          100% { opacity: 0; transform: translate(-50%, -22px) scale(1.2); }
+        }
+        @keyframes agyMascotPopFromBehind {
+          0% { opacity: 0; transform: translateY(34px) scale(0.76, 0.56); }
+          18% { opacity: 1; transform: translateY(-20px) scale(0.88, 1.24); }
+          42% { opacity: 1; transform: translateY(-36px) scale(1.05, 1.02); }
+          68% { opacity: 1; transform: translateY(4px) scale(1.22, 0.76); }
+          84% { opacity: 1; transform: translateY(-8px) scale(0.96, 1.06); }
+          100% { opacity: 1; transform: translateY(0) scale(1, 1); }
+        }
+        #agy-prism-mascot {
+          position: fixed;
+          z-index: 40;
+          width: 48px;
+          height: 42px;
+          cursor: grab;
+          user-select: none;
+          pointer-events: auto;
+          transition: opacity 180ms ease, top 260ms cubic-bezier(0.22, 1, 0.36, 1);
+          filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.50));
+        }
+        #agy-prism-mascot.waiting-intro {
+          opacity: 0 !important;
+          pointer-events: none !important;
+          transform: translateY(34px) scale(0.76, 0.56);
+        }
+        #agy-prism-mascot.pop-entrance {
+          animation: agyMascotPopFromBehind 820ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        #agy-prism-mascot:active { cursor: grabbing; }
+        #agy-prism-mascot svg {
+          width: 48px;
+          height: 42px;
+          image-rendering: pixelated;
+          animation: agyMascotBob 2.4s ease-in-out infinite;
+        }
+        #agy-prism-mascot.typing svg {
+          animation: agyMascotTypeBounce 0.34s ease-in-out infinite;
+        }
+        #agy-prism-mascot.happy svg {
+          animation: agyMascotHop 0.45s ease-out 1;
+        }
+        #agy-prism-mascot.sleeping svg {
+          animation: none;
+          opacity: 0.85;
+          transform: translateY(2px) scaleY(0.90);
+        }
+        #agy-prism-mascot .agy-mascot-zzz {
+          position: absolute;
+          top: -9px;
+          right: -5px;
+          font-size: 10px;
+          font-weight: 700;
+          font-family: ui-monospace, monospace;
+          color: #93c5fd;
+          display: none;
+          pointer-events: none;
+        }
+        #agy-prism-mascot.sleeping .agy-mascot-zzz {
+          display: block;
+          animation: agyMascotZzz 2.1s ease-in-out infinite;
+        }
+        .agy-mascot-fx {
+          position: fixed;
+          z-index: 2147483636;
+          font-size: 12px;
+          font-weight: 700;
+          color: #fde047;
+          pointer-events: none;
+          animation: agyMascotPopFx 620ms ease-out forwards;
+        }
+        #agy-prism-mascot .agy-mascot-eye-open { display: block; }
+        #agy-prism-mascot .agy-mascot-eye-closed { display: none; }
+        #agy-prism-mascot.sleeping .agy-mascot-eye-open { display: none; }
+        #agy-prism-mascot.sleeping .agy-mascot-eye-closed { display: block; }
+      `;
+    }
+
+    if (st.prismContextVial) {
+      css += `
+        @keyframes agyVialWave {
+          0%, 100% { transform: translateX(0); }
+          50% { transform: translateX(-6px); }
+        }
+        #agy-prism-vial {
+          position: fixed;
+          right: 16px;
+          bottom: 14px;
+          z-index: 45;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          padding: 4px 9px 4px 7px;
+          border-radius: 999px;
+          background: rgba(8, 16, 38, 0.72);
+          border: 1px solid rgba(148, 163, 184, 0.22);
+          color: #cbd5e1;
+          font-family: ui-monospace, 'JetBrains Mono', Consolas, monospace;
+          font-size: 10.5px;
+          cursor: pointer;
+          user-select: none;
+          transition: border-color 140ms ease, color 140ms ease;
+        }
+        #agy-prism-vial:hover {
+          border-color: ${primary};
+          color: #ffffff;
+        }
+        #agy-prism-vial .agy-vial-tube {
+          position: relative;
+          width: 10px;
+          height: 18px;
+          border-radius: 5px;
+          border: 1px solid rgba(148, 163, 184, 0.42);
+          background: rgba(15, 23, 42, 0.85);
+          overflow: hidden;
+        }
+        #agy-prism-vial .agy-vial-liquid {
+          position: absolute;
+          left: -4px;
+          right: -4px;
+          bottom: 0;
+          height: 12%;
+          background: linear-gradient(180deg, #93c5fd 0%, ${primary} 100%);
+          transition: height 480ms cubic-bezier(0.22, 1, 0.36, 1), background 300ms ease;
+          animation: agyVialWave 3.2s ease-in-out infinite;
+        }
+        #agy-prism-vial-pop {
+          position: fixed;
+          right: 18px;
+          bottom: 58px;
+          z-index: 46;
+          width: 268px;
+          padding: 13px 15px;
+          border-radius: 12px;
+          background: rgba(8, 16, 38, 0.96);
+          border: 1px solid rgba(96, 165, 250, 0.30);
+          color: #e2e8f0;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
+          font-size: 12px;
+          box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+          display: none;
+          flex-direction: column;
+          gap: 9px;
+        }
+      `;
+    }
+
+    const styleEl = document.createElement('style');
+    styleEl.id = 'agy-prism-addons-style';
+    styleEl.textContent = css;
+    document.head.appendChild(styleEl);
+
+    const ac = new AbortController();
+    window.__AGY_PRISM_AC__ = ac;
+
+    if (st.prismClickRipple) {
+      document.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        const t = e.target && e.target.closest && e.target.closest('button, a, [role="button"], .agy-theme-card, [data-testid]');
+        if (!t) return;
+        const rip = document.createElement('span');
+        rip.className = 'agy-prism-ripple';
+        rip.style.left = `${e.clientX}px`;
+        rip.style.top = `${e.clientY}px`;
+        rip.addEventListener('animationend', () => rip.remove(), { once: true });
+        document.body.appendChild(rip);
+      }, { passive: true, signal: ac.signal });
+    }
+
+    if (st.prismSmoothCaret) {
+      const caret = document.createElement('div');
+      caret.id = 'agy-prism-caret';
+      document.body.appendChild(caret);
+
+      const updateCaret = () => {
+        const active = document.activeElement;
+        if (!active || !active.isContentEditable) {
+          caret.style.opacity = '0';
+          return;
+        }
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || !sel.isCollapsed) {
+          caret.style.opacity = '0';
+          return;
+        }
+        const range = sel.getRangeAt(0).cloneRange();
+        let rect = range.getBoundingClientRect();
+        if (!rect || (rect.width === 0 && rect.height === 0)) {
+          const rects = range.getClientRects();
+          if (rects && rects.length > 0) rect = rects[0];
+        }
+        if (!rect || rect.height === 0) {
+          caret.style.opacity = '0';
+          return;
+        }
+        const h = Math.max(14, Math.min(28, Math.round(rect.height)));
+        caret.style.height = `${h}px`;
+        caret.style.transform = `translate3d(${Math.round(rect.left)}px, ${Math.round(rect.top)}px, 0)`;
+        caret.style.opacity = '0.92';
+      };
+
+      const hideCaret = () => { caret.style.opacity = '0'; };
+      document.addEventListener('selectionchange', updateCaret, { passive: true, signal: ac.signal });
+      document.addEventListener('keyup', updateCaret, { passive: true, signal: ac.signal });
+      document.addEventListener('input', updateCaret, { passive: true, signal: ac.signal });
+      document.addEventListener('mouseup', updateCaret, { passive: true, signal: ac.signal });
+      document.addEventListener('scroll', hideCaret, { passive: true, capture: true, signal: ac.signal });
+      window.addEventListener('blur', hideCaret, { passive: true, signal: ac.signal });
+    }
+
+    if (st.prismCodeFold) {
+      const enhanceCodeBlocks = () => {
+        document.querySelectorAll('pre').forEach((pre) => {
+          if (pre.dataset.agyPrismFoldBound === '1') return;
+          const lines = (pre.textContent || '').split('\n').length;
+          if (lines < 18) return;
+          pre.dataset.agyPrismFoldBound = '1';
+          const cs = getComputedStyle(pre);
+          if (cs.position === 'static') pre.style.position = 'relative';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'agy-prism-fold-btn';
+          btn.textContent = `Fold (${lines}L)`;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const folded = pre.classList.toggle('agy-prism-code-folded');
+            btn.textContent = folded ? `Expand (${lines}L)` : `Fold (${lines}L)`;
+          });
+          pre.appendChild(btn);
+        });
+      };
+      enhanceCodeBlocks();
+      const scheduleCodeScan = () => {
+        if (window.__AGY_PRISM_CODE_TIMER__) return;
+        window.__AGY_PRISM_CODE_TIMER__ = setTimeout(() => {
+          window.__AGY_PRISM_CODE_TIMER__ = 0;
+          enhanceCodeBlocks();
+        }, 450);
+      };
+      const obs = new MutationObserver(scheduleCodeScan);
+      obs.observe(document.body, { childList: true, subtree: true });
+      window.__AGY_PRISM_CODE_OBS__ = obs;
+    }
+
+    if (st.prismMascot && st.prismMascotType !== 'off') {
+      const isPack = typeof st.prismMascotType === 'string' && st.prismMascotType.startsWith('pack_');
+      const allMascots = getAllMascots();
+      const chosenMascot = isPack
+        ? { id: st.prismMascotType, name: formatPackMascotName(st.prismMascotType), svg: '' }
+        : (allMascots.find((m) => m.id === st.prismMascotType) || allMascots[0]);
+      const mascot = document.createElement('div');
+      mascot.id = 'agy-prism-mascot';
+      mascot.title = `${chosenMascot.name} — Click to pet, drag to move!`;
+      if (isPack) {
+        const cache = window.__AGY_PACK_SVG_CACHE__ || (window.__AGY_PACK_SVG_CACHE__ = new Map());
+        const cachedSvg = cache.get(st.prismMascotType);
+        if (cachedSvg) {
+          mascot.innerHTML = `<span class="agy-mascot-zzz">zZz</span>${cachedSvg}`;
+        } else {
+          mascot.innerHTML = `<span class="agy-mascot-zzz">zZz</span>`;
+          fetchPackMascotSvg(st.prismMascotType).then((svgStr) => {
+            if (svgStr && mascot.isConnected) {
+              mascot.innerHTML = `<span class="agy-mascot-zzz">zZz</span>${svgStr}`;
+            }
+          });
+        }
+      } else {
+        mascot.innerHTML = `<span class="agy-mascot-zzz">zZz</span>${renderMascotVisual(chosenMascot)}`;
+      }
+      document.body.appendChild(mascot);
+
+      let offsetFromRight = 56;
+      let dragging = false;
+      let dragStartX = 0;
+      let dragStartOffset = 56;
+      let movedDuringDrag = false;
+      let lastFxAt = 0;
+
+      const spawnMascotFx = (sym) => {
+        const now = Date.now();
+        if (now - lastFxAt < 260) return;
+        lastFxAt = now;
+        const r = mascot.getBoundingClientRect();
+        const fx = document.createElement('span');
+        fx.className = 'agy-mascot-fx';
+        fx.textContent = sym;
+        fx.style.left = `${Math.round(r.left + r.width / 2)}px`;
+        fx.style.top = `${Math.round(r.top - 4)}px`;
+        fx.addEventListener('animationend', () => fx.remove(), { once: true });
+        document.body.appendChild(fx);
+      };
+
+      let mascotRevealed = false;
+      let mascotPopTimer = 0;
+      const isIntroOrRevealRunning = () => {
+        const bootEl = document.getElementById('agy-boot-overlay');
+        if (bootEl && bootEl.style.display !== 'none' && !bootEl.classList.contains('done')) return true;
+        const revEl = document.getElementById('agy-reveal-canvas');
+        if (revEl && revEl.style.display !== 'none' && revEl.width > 0 && parseFloat(getComputedStyle(revEl).opacity || '1') > 0.05) return true;
+        return false;
+      };
+
+      const findOuterComposer = () => {
+        const ce = document.querySelector('[contenteditable="true"]');
+        if (ce) {
+          let cur = ce.parentElement;
+          let best = null;
+          for (let depth = 0; cur && depth < 8; depth++, cur = cur.parentElement) {
+            const r = cur.getBoundingClientRect();
+            if (r.width >= 260 && r.width <= window.innerWidth * 0.92 && r.height >= 44 && r.height <= window.innerHeight * 0.55) {
+              const cs = getComputedStyle(cur);
+              const hasRadius = parseFloat(cs.borderTopLeftRadius || '0') >= 8;
+              const hasBorderOrBg = (cs.borderTopWidth && parseFloat(cs.borderTopWidth) > 0) || (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)');
+              if (hasRadius && hasBorderOrBg) best = cur;
+            }
+          }
+          if (best) return best;
+        }
+        return document.querySelector('.agy-chat-frame');
+      };
+
+      let observedComposer = null;
+      const composerRo = new ResizeObserver(() => positionMascot());
+      window.__AGY_PRISM_MASCOT_RO__ = composerRo;
+
+      const positionMascot = () => {
+        if (isIntroOrRevealRunning()) {
+          mascotRevealed = false;
+          if (mascotPopTimer) { clearTimeout(mascotPopTimer); mascotPopTimer = 0; }
+          mascot.classList.remove('pop-entrance');
+          mascot.classList.add('waiting-intro');
+          return;
+        }
+        const composer = findOuterComposer();
+        if (!composer) {
+          mascot.style.opacity = '0';
+          return;
+        }
+        if (composer !== observedComposer) {
+          if (observedComposer) composerRo.unobserve(observedComposer);
+          observedComposer = composer;
+          composerRo.observe(composer);
+        }
+        const r = composer.getBoundingClientRect();
+        if (r.width < 120 || r.height < 20) {
+          mascot.style.opacity = '0';
+          return;
+        }
+        const clamped = Math.max(24, Math.min(r.width - 56, offsetFromRight));
+        let targetLeft = Math.round(r.right - clamped);
+        let perchTop = r.top;
+
+        if (!dragging) {
+          // Auto-climb onto stacked banners above the composer (e.g. Queued Messages, Error/Retry banner)
+          const prevPe = mascot.style.pointerEvents;
+          mascot.style.pointerEvents = 'none';
+          const findBannerAt = (px, py, refTop) => {
+            if (py < 48) return null;
+            const el = document.elementFromPoint(px, py);
+            if (!el || composer.contains(el)) return null;
+            let cur = el;
+            let bestRect = null;
+            for (let depth = 0; cur && cur !== document.body && depth < 8; depth++, cur = cur.parentElement) {
+              if (cur === composer || cur.contains(composer)) break;
+              const br = cur.getBoundingClientRect();
+              if (br.width < 180 || br.width > r.width + 48) continue;
+              if (br.height < 28 || br.height > 240) continue;
+              if (br.bottom > refTop + 14 || refTop - br.bottom > 28) continue;
+              const cs = getComputedStyle(cur);
+              const rad = parseFloat(cs.borderTopLeftRadius || '0');
+              const bg = cs.backgroundColor || '';
+              const hasBg = bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent';
+              const hasBorder = parseFloat(cs.borderTopWidth || '0') > 0;
+              if (rad >= 6 && (hasBg || hasBorder)) {
+                bestRect = br;
+              }
+            }
+            return bestRect;
+          };
+          for (let step = 0; step < 2; step++) {
+            const probeY = perchTop - 16;
+            const bannerRect = findBannerAt(targetLeft + 24, probeY, perchTop)
+              || findBannerAt(r.left + r.width * 0.5, probeY, perchTop);
+            if (bannerRect && bannerRect.top < perchTop - 16 && bannerRect.top > 56) {
+              perchTop = bannerRect.top;
+            } else {
+              break;
+            }
+          }
+          mascot.style.pointerEvents = prevPe;
+        }
+
+        const targetTop = Math.round(perchTop - 36);
+        mascot.style.left = `${targetLeft}px`;
+        mascot.style.top = `${targetTop}px`;
+        if (!mascotRevealed) {
+          if (!mascotPopTimer) {
+            mascot.classList.add('waiting-intro');
+            mascotPopTimer = setTimeout(() => {
+              mascotPopTimer = 0;
+              if (isIntroOrRevealRunning() || !mascot.isConnected) return;
+              mascotRevealed = true;
+              mascot.style.opacity = '1';
+              mascot.classList.remove('waiting-intro');
+              mascot.classList.remove('pop-entrance');
+              void mascot.offsetWidth;
+              mascot.classList.add('pop-entrance');
+              setTimeout(() => spawnMascotFx('✦'), 320);
+              setTimeout(() => mascot.classList.remove('pop-entrance'), 850);
+              wakeUp(false);
+            }, 720);
+          }
+          return;
+        }
+        mascot.style.opacity = '1';
+      };
+
+      const wakeUp = (isTyping = false) => {
+        mascot.classList.remove('sleeping');
+        if (isTyping) {
+          mascot.classList.add('typing');
+          if (Math.random() < 0.22) spawnMascotFx('♪');
+          clearTimeout(window.__AGY_PRISM_MASCOT_TYPE__);
+          window.__AGY_PRISM_MASCOT_TYPE__ = setTimeout(() => mascot.classList.remove('typing'), 850);
+        }
+        clearTimeout(window.__AGY_PRISM_MASCOT_IDLE__);
+        window.__AGY_PRISM_MASCOT_IDLE__ = setTimeout(() => {
+          mascot.classList.remove('typing');
+          mascot.classList.add('sleeping');
+        }, 25000);
+      };
+
+      mascot.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        dragging = true;
+        movedDuringDrag = false;
+        dragStartX = e.clientX;
+        dragStartOffset = offsetFromRight;
+        mascot.setPointerCapture(e.pointerId);
+        e.stopPropagation();
+      }, { signal: ac.signal });
+
+      mascot.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - dragStartX;
+        if (Math.abs(dx) > 4) movedDuringDrag = true;
+        offsetFromRight = dragStartOffset - dx;
+        positionMascot();
+      }, { signal: ac.signal });
+
+      mascot.addEventListener('pointerup', (e) => {
+        if (!dragging) return;
+        dragging = false;
+        if (!movedDuringDrag) {
+          wakeUp(false);
+          mascot.classList.remove('happy');
+          void mascot.offsetWidth;
+          mascot.classList.add('happy');
+          spawnMascotFx('♥');
+          setTimeout(() => mascot.classList.remove('happy'), 500);
+        }
+        e.stopPropagation();
+      }, { signal: ac.signal });
+
+      // Capture phase ensures typing inside Lexical/contenteditable ALWAYS wakes & bounces the mascot!
+      document.addEventListener('keydown', () => wakeUp(true), { capture: true, passive: true, signal: ac.signal });
+      document.addEventListener('input', () => wakeUp(true), { capture: true, passive: true, signal: ac.signal });
+      window.addEventListener('resize', positionMascot, { passive: true, signal: ac.signal });
+      positionMascot();
+      window.__AGY_PRISM_MASCOT_POS__ = setInterval(positionMascot, 350);
+    }
+
+    if (st.prismContextVial) {
+      const vial = document.createElement('div');
+      vial.id = 'agy-prism-vial';
+      vial.title = '512K Context Vial (Rust Telemetry) — Click for details';
+      vial.innerHTML = `
+        <div class="agy-vial-tube"><div class="agy-vial-liquid"></div></div>
+        <span class="agy-vial-text">-- / 512K</span>
+      `;
+      document.body.appendChild(vial);
+
+      const pop = document.createElement('div');
+      pop.id = 'agy-prism-vial-pop';
+      pop.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-weight:600;color:#f8fafc;font-size:12.5px;">512K Context Vial</span>
+          <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(59,130,246,0.18);color:#93c5fd;font-family:ui-monospace,monospace;">RUST</span>
+        </div>
+        <div style="height:6px;border-radius:999px;background:rgba(148,163,184,0.18);overflow:hidden;">
+          <div id="agy-vial-bar" style="height:100%;width:4%;background:${primary};transition:width 420ms ease;"></div>
+        </div>
+        <div id="agy-vial-stats" style="display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:11.5px;color:#cbd5e1;">
+          <span style="color:#94a3b8;">Context Est.</span><span id="agy-vs-tok">--</span>
+          <span style="color:#94a3b8;">User Turns</span><span id="agy-vs-turns">--</span>
+          <span style="color:#94a3b8;">Transcript</span><span id="agy-vs-size">--</span>
+          <span style="color:#94a3b8;">Rust Daemon RAM</span><span id="agy-vs-ram">--</span>
+        </div>
+        <div style="display:flex;justify-content:flex-end;padding-top:4px;border-top:1px solid rgba(255,255,255,0.07);">
+          <button id="agy-vial-refresh" type="button" style="padding:2px 9px;border-radius:6px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.14);color:#e2e8f0;font-size:11px;cursor:pointer;">Refresh</button>
+        </div>
+      `;
+      document.body.appendChild(pop);
+
+      const getConvId = () => {
+        const m = String(window.location.pathname || '').match(/\/c\/([a-zA-Z0-9_-]+)/);
+        return m ? m[1] : '';
+      };
+
+      const fmtTok = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
+      const fmtBytes = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(2)} MB` : `${(b / 1024).toFixed(1)} KB`);
+
+      const refreshVial = () => {
+        if (document.hidden) return;
+        const cid = getConvId();
+        const mediaBase = (typeof window !== 'undefined' && window.__AGY_MEDIA_BASE_URL__)
+          ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+          : 'http://127.0.0.1:47821';
+        const url = `${mediaBase}/prism/telemetry${cid ? `?conv=${encodeURIComponent(cid)}` : ''}`;
+        fetch(url)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (!d || !d.ok) return;
+            const pct = Math.max(0, Math.min(100, Number(d.percent || 0)));
+            const tok = Number(d.estimatedTokens || 0);
+            const liq = vial.querySelector('.agy-vial-liquid');
+            const txt = vial.querySelector('.agy-vial-text');
+            const bar = pop.querySelector('#agy-vial-bar');
+            const color = pct > 85 ? '#ef4444' : (pct > 65 ? '#f59e0b' : primary);
+            if (liq) {
+              liq.style.height = `${Math.max(8, pct)}%`;
+              liq.style.background = `linear-gradient(180deg, #e0f2fe 0%, ${color} 100%)`;
+            }
+            if (txt) txt.textContent = `${fmtTok(tok)} (${pct.toFixed(1)}%)`;
+            if (bar) {
+              bar.style.width = `${Math.max(2, pct)}%`;
+              bar.style.background = color;
+            }
+            const elTok = pop.querySelector('#agy-vs-tok');
+            const elTurns = pop.querySelector('#agy-vs-turns');
+            const elSize = pop.querySelector('#agy-vs-size');
+            const elRam = pop.querySelector('#agy-vs-ram');
+            if (elTok) elTok.textContent = `${fmtTok(tok)} / 512K (${pct.toFixed(1)}%)`;
+            if (elTurns) elTurns.textContent = String(d.turnCount || 0);
+            if (elSize) elSize.textContent = fmtBytes(Number(d.transcriptBytes || 0));
+            if (elRam) elRam.textContent = `${Number(d.daemonRamMb || 0).toFixed(2)} MB`;
+          })
+          .catch(() => {});
+      };
+
+      vial.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = pop.style.display === 'flex';
+        pop.style.display = isOpen ? 'none' : 'flex';
+        if (!isOpen) refreshVial();
+      }, { signal: ac.signal });
+
+      document.addEventListener('click', (e) => {
+        if (pop.style.display === 'flex' && !pop.contains(e.target) && !vial.contains(e.target)) {
+          pop.style.display = 'none';
+        }
+      }, { signal: ac.signal });
+
+      const refBtn = pop.querySelector('#agy-vial-refresh');
+      if (refBtn) refBtn.addEventListener('click', (e) => { e.stopPropagation(); refreshVial(); }, { signal: ac.signal });
+
+      refreshVial();
+      window.__AGY_PRISM_VIAL_TIMER__ = setInterval(refreshVial, 8000);
+    }
+
+    const mediaBaseUrl = (typeof window !== 'undefined' && window.__AGY_MEDIA_BASE_URL__)
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : 'http://127.0.0.1:47821';
+
+    // === Thought Translator (Pure Rust Backend) ===
+    if (st.prismThoughtTranslator) {
+      const scanThoughts = () => {
+        document.querySelectorAll('details').forEach((det) => {
+          if (det.dataset.agyPrismTrBound === '1') return;
+          const sum = det.querySelector('summary');
+          const sumText = (sum && sum.textContent || '').toLowerCase();
+          if (!sum || (!sumText.includes('thought') && !sumText.includes('thinking'))) return;
+          det.dataset.agyPrismTrBound = '1';
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'agy-prism-tr-btn';
+          btn.textContent = '🌐 ID';
+          btn.title = 'Translate Thought to Indonesian (Rust Backend)';
+          btn.style.cssText = `margin-left:8px;padding:1px 7px;border-radius:5px;background:rgba(59,130,246,0.16);border:1px solid rgba(96,165,250,0.32);color:#93c5fd;font-size:10.5px;cursor:pointer;`;
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const existing = det.querySelector('.agy-prism-tr-box');
+            if (existing) {
+              existing.style.display = existing.style.display === 'none' ? 'block' : 'none';
+              return;
+            }
+            const clone = det.cloneNode(true);
+            const s = clone.querySelector('summary');
+            if (s) s.remove();
+            const rawText = (clone.textContent || '').trim();
+            if (!rawText) return;
+            det.open = true;
+            const box = document.createElement('div');
+            box.className = 'agy-prism-tr-box';
+            box.style.cssText = 'margin-top:8px;padding:10px 12px;border-radius:8px;background:rgba(10,20,46,0.88);border:1px solid rgba(96,165,250,0.28);color:#e0f2fe;font-size:12px;line-height:1.55;white-space:pre-wrap;';
+            box.textContent = 'Menerjemahkan via Rust...';
+            det.appendChild(box);
+            fetch(`${mediaBaseUrl}/prism/translate`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ text: rawText, target: 'id' })
+            })
+              .then((r) => r.json())
+              .then((d) => {
+                box.textContent = (d && d.ok && d.translated) ? d.translated : `Gagal menerjemahkan: ${(d && d.error) || 'unknown'}`;
+              })
+              .catch((err) => {
+                box.textContent = `Error: ${err.message}`;
+              });
+          });
+          sum.appendChild(btn);
+        });
+      };
+
+      scanThoughts();
+      const scheduleAdv = () => {
+        if (window.__AGY_PRISM_ADV_TIMER__) return;
+        window.__AGY_PRISM_ADV_TIMER__ = setTimeout(() => {
+          window.__AGY_PRISM_ADV_TIMER__ = 0;
+          scanThoughts();
+        }, 550);
+      };
+      const advObs = new MutationObserver(scheduleAdv);
+      advObs.observe(document.body, { childList: true, subtree: true });
+      window.__AGY_PRISM_ADV_OBS__ = advObs;
+    }
+  }
+
   function cleanupThemeDom({ fullTeardown = false } = {}) {
+    teardownPrismAddons();
     clearTitleBarTimers();
     clearRevealRaf();
     teardownBootOverlay();
@@ -2019,11 +3195,9 @@
     if (getState().themeEnabled) {
       mountBootSequence(false);
     }
-  }
-  if (document.body && document.head) {
-    bootstrapEngineDom();
-  } else {
-    document.addEventListener('DOMContentLoaded', bootstrapEngineDom, { once: true });
+    if (typeof ensureObserverAttached === 'function') ensureObserverAttached();
+    if (typeof tick === 'function') tick(true);
+    if (typeof startSidebarButtonGuard === 'function') startSidebarButtonGuard();
   }
 
   function openCustomThemeModal() {
@@ -2035,12 +3209,12 @@
   function injectMainSidebarButton() {
     if (document.getElementById('agy-custom-theme-sidebar-btn')) return;
 
-    const anchorLabels = ['Customizations', 'Plugins', 'Automations'];
+    const anchorLabels = ['Customizations', 'Plugins', 'Automations', 'New Conversation'];
     const findAnchorSpan = (root) => {
       if (!root) return null;
-      const spans = Array.from(root.querySelectorAll('span'));
+      const nodes = Array.from(root.querySelectorAll('span, a, button'));
       for (const label of anchorLabels) {
-        const hit = spans.find(s => s.textContent?.trim() === label);
+        const hit = nodes.find(s => s.textContent?.trim() === label);
         if (hit) return hit;
       }
       return null;
@@ -2049,7 +3223,7 @@
     const navRoot = document.querySelector('[data-testid="sidebar-navigation-items"]');
     let customSpan = findAnchorSpan(navRoot);
     if (!customSpan) {
-      const sidebars = document.querySelectorAll('.bg-sidebar');
+      const sidebars = document.querySelectorAll('.bg-sidebar, aside, nav');
       for (let i = 0; i < sidebars.length; i++) {
         const found = findAnchorSpan(sidebars[i]);
         if (found) {
@@ -2413,9 +3587,12 @@
     const resolved = resolveMediaUrl(rawUrl);
     if (!resolved) return;
     stopTaskAudio();
+    const numericVol = Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85;
+    const clampedVol = Math.max(0, Math.min(1, numericVol / 100));
+    if (clampedVol <= 0) return;
     try {
       const audio = new Audio(resolved);
-      audio.volume = Math.max(0, Math.min(1, (Number.isFinite(Number(volPercent)) ? Number(volPercent) : 85) / 100));
+      audio.volume = clampedVol;
       window.__AGY_TASK_AUDIO__ = audio;
       const cleanup = () => {
         try {
@@ -2433,10 +3610,28 @@
     } catch (e) {}
   }
 
+  function getBuiltInTaskVoicePool(st) {
+    const jaPool = [
+      { url: 'assets/voice/ryo_v3_studio/ryo_v3_task_1_owatta.mp3', name: 'Ryo JP - Owatta' },
+      { url: 'assets/voice/ryo_v3_studio/ryo_v3_task_2_kanryou.mp3', name: 'Ryo JP - Kanryou' },
+      { url: 'assets/voice/ryo_v3_studio/ryo_v3_task_3_dekita.mp3', name: 'Ryo JP - Dekita' }
+    ];
+    const enPool = [
+      { url: 'assets/voice/ryo_v3_studio_en/en_v3_task_1_done.mp3', name: 'Ryo EN - Done' },
+      { url: 'assets/voice/ryo_v3_studio_en/en_v3_task_2_complete.mp3', name: 'Ryo EN - Complete' },
+      { url: 'assets/voice/ryo_v3_studio_en/en_v3_task_3_better.mp3', name: 'Ryo EN - Better' }
+    ];
+    const lang = (st && st.bootVoiceLang) || 'ja';
+    if (lang === 'en') return enPool;
+    if (lang === 'mix') return [...jaPool, ...enPool];
+    return jaPool;
+  }
+
   function playRandomTaskVoice(ignoreEnabled = false) {
     const st = getState();
     if (!ignoreEnabled && !st.taskVoiceEnabled) return;
-    const pool = getMediaLibrary('audio');
+    const userPool = getMediaLibrary('audio');
+    const pool = userPool.length > 0 ? userPool : getBuiltInTaskVoicePool(st);
     if (pool.length === 0) return;
     const choices = pool.length > 1
       ? pool.filter((item) => !isSameMediaUrl(item.url, taskVoiceState.lastPlayedUrl))
@@ -2447,6 +3642,13 @@
     playOneShotTaskAudio(picked.url, st.taskVoiceVol);
   }
   window.__ANTIGRAVITY_TEST_TASK_VOICE__ = () => playRandomTaskVoice(true);
+
+  function isTaskRunningInShell(sh) {
+    if (!sh) return false;
+    return Boolean(
+      sh.querySelector('[data-testid="input-cancel-button"], .surface-composer button[aria-label*="Stop" i], .surface-composer button[aria-label*="Cancel" i]')
+    );
+  }
 
   function syncTaskCompletionVoice() {
     if (!getState().themeEnabled) return;
@@ -2462,7 +3664,7 @@
     }
     const shell = findActiveShell();
     if (!shell) return;
-    const isRunning = Boolean(shell.querySelector('[data-testid="input-cancel-button"]'));
+    const isRunning = isTaskRunningInShell(shell);
     if (isRunning) {
       if (window.__AGY_TASK_COMPLETE_TIMER__) {
         clearTimeout(window.__AGY_TASK_COMPLETE_TIMER__);
@@ -2475,7 +3677,7 @@
     window.__AGY_TASK_COMPLETE_TIMER__ = setTimeout(() => {
       window.__AGY_TASK_COMPLETE_TIMER__ = null;
       const curShell = findActiveShell();
-      if (!curShell || curShell.querySelector('[data-testid="input-cancel-button"]')) {
+      if (!curShell || isTaskRunningInShell(curShell)) {
         return;
       }
       taskVoiceState.wasRunning = false;
@@ -2550,7 +3752,11 @@
     STORAGE_USER_AVATAR, STORAGE_AGENT_AVATAR, STORAGE_GLASS_BLUR,
     STORAGE_AVATAR_SIZE, STORAGE_AVATAR_RADIUS, STORAGE_BOOT_INTRO,
     STORAGE_SKETCH_REVEAL, STORAGE_TAWA_GREETING,
-    CHECK_SVG, INPUT_STYLES,
+    STORAGE_PRISM_CARET, STORAGE_PRISM_RIPPLE, STORAGE_PRISM_INK,
+    STORAGE_PRISM_CODE_FOLD, STORAGE_PRISM_CORNER, STORAGE_PRISM_MASCOT, STORAGE_PRISM_MASCOT_TYPE, STORAGE_PRISM_VIAL,
+    STORAGE_PRISM_TRANSLATE, STORAGE_BOOT_STYLE, STORAGE_BOOT_VOICE_LANG, STORAGE_CUSTOM_BOOT_BG,
+    CHECK_SVG, MASCOT_CATALOG, INPUT_STYLES,
+    getAllMascots, getCustomMascots, addCustomMascot, addCustomMascotsBatch, removeCustomMascot, renderMascotVisual, loadCompanionPackManifest,
     escapeHtml, canonicalMediaKey, isSameMediaUrl, deriveMediaName,
     getMediaLibrary, upsertSavedMedia, removeSavedMediaFromStore,
     normalizeGreetingLines, getState, resolveMediaUrl, sanitizeCssUrl,
@@ -2604,8 +3810,19 @@
     if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'd') {
       taskVoiceState.userCancelledAt = Date.now();
     }
+    if (e.altKey && e.shiftKey && String(e.key || '').toLowerCase() === 't') {
+      e.preventDefault();
+      if (typeof window.__ANTIGRAVITY_OPEN_THEME_MODAL__ === 'function') {
+        window.__ANTIGRAVITY_OPEN_THEME_MODAL__();
+      }
+    }
   }, { capture: true, signal: window.__AGY_SCROLL_AC__.signal });
-  window.addEventListener('load', () => scheduleTitleBarSync(), { signal: window.__AGY_SCROLL_AC__.signal });
+  window.addEventListener('load', () => {
+    scheduleTitleBarSync();
+    ensureObserverAttached();
+    tick(true);
+    startSidebarButtonGuard();
+  }, { signal: window.__AGY_SCROLL_AC__.signal });
   window.addEventListener('focus', () => syncTitleBarOverlay(), { signal: window.__AGY_SCROLL_AC__.signal });
   document.addEventListener('visibilitychange', () => {
     const vid = document.getElementById('agy-live-bg-video');
@@ -2648,17 +3865,57 @@
   if (window.__AGY_MODAL_OBSERVER__) {
     window.__AGY_MODAL_OBSERVER__.disconnect();
   }
+  window.__AGY_OBSERVER_ROOT__ = null;
   window.__AGY_MODAL_OBSERVER__ = new MutationObserver(scheduleTick);
-  const observeRoot = document.body || document.documentElement;
-  if (observeRoot) {
-    window.__AGY_MODAL_OBSERVER__.observe(observeRoot, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-has-browser-hole', 'data-browser-hole', 'data-side-panel-open', 'data-aux-pane-open']
-    });
+
+  function ensureObserverAttached() {
+    if (!window.__AGY_MODAL_OBSERVER__) {
+      window.__AGY_MODAL_OBSERVER__ = new MutationObserver(scheduleTick);
+    }
+    const observeRoot = document.body || document.documentElement;
+    if (!observeRoot || window.__AGY_OBSERVER_ROOT__ === observeRoot) return;
+    try {
+      window.__AGY_MODAL_OBSERVER__.disconnect();
+      window.__AGY_MODAL_OBSERVER__.observe(observeRoot, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-has-browser-hole', 'data-browser-hole', 'data-side-panel-open', 'data-aux-pane-open']
+      });
+      window.__AGY_OBSERVER_ROOT__ = observeRoot;
+    } catch (e) {}
+  }
+
+  function startSidebarButtonGuard() {
+    if (window.__AGY_SIDEBAR_GUARD_TIMER__) {
+      clearInterval(window.__AGY_SIDEBAR_GUARD_TIMER__);
+      window.__AGY_SIDEBAR_GUARD_TIMER__ = 0;
+    }
+    let tries = 0;
+    window.__AGY_SIDEBAR_GUARD_TIMER__ = setInterval(() => {
+      tries += 1;
+      ensureObserverAttached();
+      if (!document.getElementById('agy-custom-theme-sidebar-btn')) {
+        tick(false);
+      }
+      if (document.getElementById('agy-custom-theme-sidebar-btn') && tries >= 6) {
+        clearInterval(window.__AGY_SIDEBAR_GUARD_TIMER__);
+        window.__AGY_SIDEBAR_GUARD_TIMER__ = 0;
+      } else if (tries >= 30) {
+        clearInterval(window.__AGY_SIDEBAR_GUARD_TIMER__);
+        window.__AGY_SIDEBAR_GUARD_TIMER__ = 0;
+      }
+    }, 500);
+  }
+
+  ensureObserverAttached();
+  if (document.body && document.head) {
+    bootstrapEngineDom();
+  } else {
+    document.addEventListener('DOMContentLoaded', bootstrapEngineDom, { once: true });
   }
   tick(true);
+  startSidebarButtonGuard();
 
   return 'Antigravity Custom Theme Engine Ready!';
 })();

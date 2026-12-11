@@ -1,17 +1,25 @@
-# Antigravity Custom Theme Mod — Tawa Rust Edition (English Fork)
+# Antigravity Theme Customization (Ryo & Fern Edition — Pure Rust Fork)
 
-A prebuilt dynamic wallpaper, Boot HUD, and frosted-glass UI customizer for **Antigravity** that works **without modifying core application files (`app.asar`)**. This **Tawa Rust Edition** replaces the old Node.js daemon, Python bundler, and VBS scripts with two native binaries (`agy-theme.exe` and `agy-theme-daemon.exe`) featuring ultra-low idle RAM usage and on-demand resource loading (**Lazy HTTP**).
+A prebuilt dynamic wallpaper, Boot Animation Studio, 1,000+ Pixel Companions, lightweight Prism UI effects, and frosted-glass UI customizer for **Antigravity** that works **without modifying core application files (`app.asar`)**. Built on the **Pure-Rust Tawa Edition** (`agy-theme.exe` and `agy-theme-daemon.exe`) featuring ultra-low idle RAM usage, zero live blur, zero `:has()`, and lazy HTTP resource loading.
 
 ![Antigravity Custom Theme Preview](docs/demo.webp)
 
 > **Upstream Credits & License (MIT):**
-> - Forked and adapted from [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod) (MIT License)
+> - Forked from [tarsisius-nanda/antigravity-custom-theme-mod](https://github.com/tarsisius-nanda/antigravity-custom-theme-mod) (Tawa Rust Edition — English Fork, MIT License)
+> - Adapted from [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod) (MIT License)
 > - Originally based on [giakiet22102006/antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT License)
+> - Lightweight Prism UI & Pixel Companion concepts inspired by [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) (re-implemented natively in Pure Rust + zero-blur CSS)
 >
-> **Enhancements in this fork (`tarsisius-nanda/antigravity-custom-theme-mod`):**
-> - **Full English UI:** Translated the Custom Theme Studio modal and Boot HUD sequences into English.
-> - **Instant ON / OFF Toggle:** Added a one-click `ON` / `OFF` pill in the left sidebar and a master switch in Custom Theme Studio so you can revert to the default Antigravity UI anytime while preserving all presets and settings.
-> - **Antigravity v44+ Sidebar Compatibility:** Updated sidebar button injection to anchor cleanly under `Plugins` / `Automations` as well as `Customizations`.
+> **Enhancements in this fork (`Mocca130604/antigravity-theme-customization`):**
+> - **New Built-in Theme Presets:**
+>   - **Ryo Yamada** — Clean monochrome cobalt-blue live MP4 wallpaper (`ryo-yamada-bg.mp4`), dark calm composer frame, and clean flat borders.
+>   - **Fern** (*Frieren: Beyond Journey's End*) — Custom 16:9 dark midnight-violet artwork (`fern-bg.jpg`) with soft amethyst accents.
+> - **Native Settings-Style 2-Column Custom Theme Studio:** Redesigned modal matching Antigravity's native Settings UI with left navigation sidebar (`Appearance`, `Boot Screen`, `Pixel Companion`, `Prism Effects`, `Voice & Greetings`, `Chat & Avatars`), toggle switches (`.agy-sw`), and `Alt + Shift + T` shortcut.
+> - **9 GPU-Optimized Boot Animation Presets:** `Chill`, `Minimal`, `Cyber HUD`, `Frosted Iris`, `Cinema Curtain`, `Cobalt Ripple`, `Terminal Type`, `Aurora Drift`, and `Lo-Fi Vinyl` — each with live miniature previews, custom Boot BG upload, and zero-lag GPU compositing (`transform`/`opacity` only, `contain: strict`, auto DOM cleanup).
+> - **1,000 Pixel Companions Across 81 Folders:** Organized into 75 anime series folders + 6 collections (`AI Models`, `Hoyoverse`, `Anime All-Stars`, `Games`, `Animals & Creatures`, `Dev Mascots`) served lazily via Rust Media Server (`themes/assets/companions/manifest.json`) with folder browser, search, pagination, sleep/typing animations, and **Auto-Climb** onto stacked composer banners (*Queued Messages*, *Error/Retry*).
+> - **Pure-Rust Prism Backend (`src/prism.rs`):** Native Rust endpoints for **512K Context Vial** telemetry (`/prism/telemetry`) and **Thought Translator** (`/prism/translate` with chunking + Rust LRU cache), plus toggleable `Smooth Caret`, `Click Ripple`, `Ink Stream`, `Code Fold`, and `Corner Radius` styles.
+> - **Ryo Yamada JP / EN / Mix Voices + Unified Live Volume:** Studio-quality Japanese & English boot and task-completion voice packs with real-time Master Voice Volume control.
+> - **Full Native Antigravity 2.0 Overlay Theming:** Styles native `.settings-modal-container`, `.agy-overlay`, `[data-hover-card-popup]` (timeline minimap cards), model picker, context menus, and toasts, plus resilient `Ctrl + R` sidebar button hydration guard.
 
 ---
 

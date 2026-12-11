@@ -23,8 +23,27 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     STORAGE_BOOT_INTRO,
     STORAGE_SKETCH_REVEAL,
     STORAGE_TAWA_GREETING,
+    STORAGE_PRISM_CARET,
+    STORAGE_PRISM_RIPPLE,
+    STORAGE_PRISM_INK,
+    STORAGE_PRISM_CODE_FOLD,
+    STORAGE_PRISM_CORNER,
+    STORAGE_PRISM_MASCOT,
+    STORAGE_PRISM_MASCOT_TYPE,
+    STORAGE_PRISM_VIAL,
+    STORAGE_PRISM_TRANSLATE,
+    STORAGE_BOOT_STYLE,
+    STORAGE_BOOT_VOICE_LANG,
+    STORAGE_CUSTOM_BOOT_BG,
     CHECK_SVG,
+    MASCOT_CATALOG,
     INPUT_STYLES,
+    getAllMascots,
+    addCustomMascot,
+    addCustomMascotsBatch,
+    removeCustomMascot,
+    renderMascotVisual,
+    loadCompanionPackManifest,
     escapeHtml,
     canonicalMediaKey,
     isSameMediaUrl,
@@ -90,18 +109,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       `;
 
       backdrop.innerHTML = `
-        <div id="agy-custom-theme-modal-dialog" style="background: rgba(16, 12, 11, 0.97); border: 1.2px solid rgba(212, 148, 106, 0.35); border-radius: 18px; width: 100%; max-width: 900px; height: 86vh; max-height: 860px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(224, 142, 85, 0.25); font-family: system-ui, -apple-system, sans-serif;">
-          <div id="agy-custom-theme-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 26px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(22, 16, 14, 0.85);">
-            <div style="display: flex; align-items: center; gap: 10px;">
-              <span style="font-size: 17px; font-weight: 600; color: #f4f4f5; letter-spacing: -0.2px;">Custom Theme Studio</span>
-              <span id="agy-custom-theme-badge" style="font-size: 11.5px; padding: 2.5px 9px; border-radius: 9999px; background: rgba(224, 142, 85, 0.2); color: #e08e55; font-weight: 500; border: 1px solid rgba(224, 142, 85, 0.3);">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
-            </div>
-            <div style="display: flex; align-items: center; gap: 10px;">
-              <button id="agy-studio-master-toggle" type="button" role="switch" aria-checked="true" style="padding: 5px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.08); color: #f4f4f5; transition: all 0.15s ease;">Theme: ON</button>
-              <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
-            </div>
-          </div>
-          <div id="agy-theme-modal-body" style="flex: 1; overflow-y: auto; height: 100%;"></div>
+        <div id="agy-custom-theme-modal-dialog" style="position: relative; background: rgba(8, 16, 38, 0.97); border: 1px solid rgba(96, 165, 250, 0.30); border-radius: 14px; width: 100%; max-width: 960px; height: 84vh; max-height: 760px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72); font-family: system-ui, -apple-system, 'Segoe UI', Inter, sans-serif;">
+          <button id="agy-theme-modal-close-btn" type="button" title="Close (Esc)" style="position: absolute; top: 14px; right: 14px; z-index: 20; background: transparent; border: none; color: #94a3b8; cursor: pointer; width: 28px; height: 28px; border-radius: 7px; font-size: 16px; display: flex; align-items: center; justify-content: center; transition: color 0.15s ease, background 0.15s ease;">✕</button>
+          <div id="agy-theme-modal-body" style="flex: 1; overflow: hidden; height: 100%; display: flex;"></div>
         </div>
       `;
 
@@ -112,9 +122,6 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
       backdrop.querySelector('#agy-theme-modal-close-btn').addEventListener('click', () => {
         backdrop.style.display = 'none';
-      });
-      backdrop.querySelector('#agy-studio-master-toggle').addEventListener('click', () => {
-        applyTheme({ themeEnabled: !getState().themeEnabled });
       });
       if (window.__AGY_MODAL_AC__) {
         try { window.__AGY_MODAL_AC__.abort(); } catch (e) {}
@@ -138,86 +145,494 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
     const effUserAv = st.userAvatar === 'none' ? '' : (st.userAvatar || mainTheme.userAvatar || '');
     const effAgentAv = st.agentAvatar === 'none' ? '' : (st.agentAvatar || mainTheme.agentAvatar || '');
+    const effBootBg = sanitizeCssUrl(resolveMediaUrl(st.customBootBg || 'assets/ryo-yamada-poster.jpg'));
 
     container.innerHTML = `
-      <div id="agy-theme-scroll-container" style="padding: 24px 32px 48px 32px; max-width: 860px; margin: 0 auto; overflow-y: auto; height: 100%; color: #f4f4f5;">
-        <div id="agy-studio-off-banner" style="display: ${st.themeEnabled ? 'none' : 'flex'}; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06); border-radius: 10px; padding: 11px 16px; margin-bottom: 14px;">
-          <span style="font-size: 12.5px; color: #e4e4e7;">Custom Theme is currently <strong>OFF</strong> (using default Antigravity UI). Your settings are preserved.</span>
-          <button id="agy-banner-turn-on" type="button" style="padding: 5px 12px; border-radius: 8px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer; white-space: nowrap;">Turn ON</button>
+      <style>
+        #agy-theme-modal-close-btn:hover {
+          color: #ffffff !important;
+          background: rgba(255, 255, 255, 0.10) !important;
+        }
+        #agy-theme-modal-body .agy-sw {
+          appearance: none;
+          -webkit-appearance: none;
+          position: relative;
+          width: 30px;
+          height: 17px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.28);
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          cursor: pointer;
+          outline: none;
+          flex-shrink: 0;
+          transition: background 160ms ease, border-color 160ms ease;
+        }
+        #agy-theme-modal-body .agy-sw::after {
+          content: '';
+          position: absolute;
+          top: 1px;
+          left: 1px;
+          width: 13px;
+          height: 13px;
+          border-radius: 50%;
+          background: #e2e8f0;
+          transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease;
+        }
+        #agy-theme-modal-body .agy-sw:checked {
+          background: ${mainTheme.primary};
+          border-color: ${mainTheme.primary};
+        }
+        #agy-theme-modal-body .agy-sw:checked::after {
+          transform: translateX(13px);
+          background: #ffffff;
+        }
+        #agy-theme-modal-body .agy-sw-row {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          font-size: 12px;
+          color: #e2e8f0;
+          cursor: pointer;
+          user-select: none;
+        }
+        #agy-theme-scroll-container .agy-studio-card {
+          border: 1px solid ${mainTheme.borderColor};
+          background: ${mainTheme.cardBg || 'rgba(11, 22, 50, 0.84)'};
+          border-radius: 11px;
+          padding: 15px 18px;
+          margin-bottom: 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        #agy-studio-shell .agy-nav-item {
+          width: 100%;
+          text-align: left;
+          padding: 7px 12px;
+          border-radius: 7px;
+          border: none;
+          background: transparent;
+          color: #94a3b8;
+          font-size: 12.5px;
+          font-weight: 500;
+          cursor: pointer;
+          transition: background 140ms ease, color 140ms ease;
+        }
+        #agy-studio-shell .agy-nav-item:hover {
+          background: rgba(255, 255, 255, 0.05);
+          color: #e2e8f0;
+        }
+        #agy-studio-shell .agy-nav-item.active {
+          background: rgba(59, 130, 246, 0.18);
+          color: #ffffff;
+        }
+        #agy-theme-scroll-container .agy-pane-h1 {
+          font-size: 18px;
+          font-weight: 600;
+          color: #f8fafc;
+          margin-bottom: 3px;
+          letter-spacing: -0.2px;
+        }
+        #agy-theme-scroll-container .agy-pane-sub {
+          font-size: 12.5px;
+          color: #94a3b8;
+          margin-bottom: 18px;
+        }
+        #agy-theme-scroll-container .agy-set-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 14px;
+          padding: 9px 0;
+          border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        #agy-theme-scroll-container .agy-set-row:first-child {
+          border-top: none;
+          padding-top: 2px;
+        }
+        #agy-theme-scroll-container .agy-set-row:last-child {
+          padding-bottom: 2px;
+        }
+        @keyframes agyPrevZoom {
+          0%, 100% { transform: scale3d(1.06, 1.06, 1); }
+          50% { transform: scale3d(1, 1, 1); }
+        }
+        @keyframes agyPrevBar {
+          0% { transform: scaleX(0.12); }
+          75%, 100% { transform: scaleX(1); }
+        }
+        @keyframes agyPrevScan {
+          0% { transform: translate3d(0, 4px, 0); opacity: 0; }
+          30% { opacity: 0.8; }
+          100% { transform: translate3d(0, 58px, 0); opacity: 0; }
+        }
+        @keyframes agyPrevIris {
+          0% { transform: scale(0.45); opacity: 0.9; }
+          100% { transform: scale(1.85); opacity: 0; }
+        }
+        @keyframes agyPrevCurtainT {
+          0%, 25% { transform: translateY(0%); }
+          75%, 100% { transform: translateY(-100%); }
+        }
+        @keyframes agyPrevCurtainB {
+          0%, 25% { transform: translateY(0%); }
+          75%, 100% { transform: translateY(100%); }
+        }
+        @keyframes agyPrevRipple {
+          0% { transform: scale(0.25); opacity: 0.9; }
+          100% { transform: scale(2.6); opacity: 0; }
+        }
+        @keyframes agyPrevType {
+          0% { width: 0ch; }
+          70%, 100% { width: 12ch; }
+        }
+        @keyframes agyPrevAurora {
+          0% { transform: translateX(-45%) skewX(-16deg); opacity: 0.25; }
+          50% { transform: translateX(25%) skewX(-12deg); opacity: 0.85; }
+          100% { transform: translateX(65%) skewX(-16deg); opacity: 0.25; }
+        }
+        @keyframes agyPrevSpin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+      </style>
+      <div id="agy-studio-shell" style="display: flex; width: 100%; height: 100%; overflow: hidden; color: #f4f4f5;">
+        <aside style="width: 204px; flex-shrink: 0; border-right: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.modalHeaderBg || 'rgba(12, 24, 56, 0.92)'}; padding: 18px 12px 14px; display: flex; flex-direction: column; justify-content: space-between; overflow-y: auto;">
+          <div style="display: flex; flex-direction: column; gap: 3px;">
+            <div style="padding: 2px 12px 12px; font-size: 13.5px; font-weight: 600; color: #f8fafc; letter-spacing: -0.1px;">Theme Studio</div>
+            <div style="font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #64748b; padding: 2px 12px 5px;">Studio</div>
+            <button type="button" class="agy-nav-item active" data-agy-nav="appearance">Appearance</button>
+            <button type="button" class="agy-nav-item" data-agy-nav="boot">Boot Screen</button>
+            <button type="button" class="agy-nav-item" data-agy-nav="mascot">Pixel Companion</button>
+            <button type="button" class="agy-nav-item" data-agy-nav="prism">Prism Effects</button>
+            <button type="button" class="agy-nav-item" data-agy-nav="voice">Voice &amp; Greetings</button>
+            <button type="button" class="agy-nav-item" data-agy-nav="chat">Chat &amp; Avatars</button>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.07);">
+            <label style="display: flex; align-items: center; justify-content: space-between; padding: 4px 6px; cursor: pointer; user-select: none;">
+              <span style="font-size: 12px; font-weight: 500; color: #e2e8f0;">Custom Theme</span>
+              <input id="agy-studio-master-switch" class="agy-sw" type="checkbox" ${st.themeEnabled ? 'checked' : ''} />
+            </label>
+            <div style="display: flex; gap: 5px;">
+              <button id="agy-export-btn" type="button" style="flex: 1; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 11px; cursor: pointer;">Export</button>
+              <button id="agy-import-toggle" type="button" style="flex: 1; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 11px; cursor: pointer;">Import</button>
+            </div>
+            <button id="agy-reset-btn" type="button" style="width: 100%; padding: 4px 8px; border-radius: 6px; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.26); color: #fca5a5; font-size: 11px; cursor: pointer;">Reset Defaults</button>
+          </div>
+        </aside>
+        <div id="agy-theme-scroll-container" style="flex: 1; padding: 24px 54px 44px 30px; overflow-y: auto; height: 100%;">
+        <div id="agy-studio-off-banner" style="display: ${st.themeEnabled ? 'none' : 'flex'}; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;">
+          <span style="font-size: 12px; color: #e4e4e7;">Custom Theme is <strong>OFF</strong> (default UI). Your settings are preserved.</span>
+          <button id="agy-banner-turn-on" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer; white-space: nowrap;">Turn ON</button>
         </div>
-        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 16px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-            <div>
-              <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Wallpaper, Pre-Baked Blur & Config</div>
-              <div style="font-size: 12.5px; color: #a1a1aa;">Balance artwork clarity, 120fps pre-baked frosted glass blur, or share config JSON.</div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-wp-toggle" type="checkbox" ${st.wpEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Backdrop
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a1a1aa;">
-                Dim
-                <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 96px; cursor: pointer; accent-color: #ffffff; height: 5px;" />
-                <span id="agy-dim-val" style="min-width: 32px; text-align: right;">${st.dimming}%</span>
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a1a1aa;">
-                Blur
-                <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 78px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
-                <span id="agy-blur-val" style="min-width: 30px; text-align: right;">${st.glassBlur}px</span>
-              </label>
-              <div style="display: inline-flex; border-radius: 8px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.28);">
-                <button id="agy-mode-image" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Static Image</button>
-                <button id="agy-mode-video" type="button" style="padding: 4px 10px; font-size: 11.5px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.18)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#a1a1aa'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Live Video</button>
+
+        <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; background: rgba(0,0,0,0.26); border: 1px solid ${mainTheme.borderColor};">
+          <div style="font-size: 12px; font-weight: 600; color: #f8fafc;">Import Config JSON</div>
+          <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"Ryo Yamada","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0, 0, 0, 0.35); border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; color: #f4f4f5; padding: 8px 10px; font-family: monospace; font-size: 11.5px; resize: vertical;"></textarea>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <span id="agy-import-msg" style="font-size: 11.5px; color: #fca5a5;"></span>
+            <button id="agy-import-apply" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Apply JSON</button>
+          </div>
+        </div>
+
+        <!-- TAB 1: APPEARANCE -->
+        <div class="agy-tab-pane" data-agy-pane="appearance" style="display: block;">
+          <div class="agy-pane-h1">Appearance</div>
+          <div class="agy-pane-sub">Configure wallpaper backdrop, pre-baked glass blur, and active theme preset.</div>
+          <div class="agy-studio-card">
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Backdrop Wallpaper</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Display live video or static artwork behind the workspace.</div>
               </div>
-              <label style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Upload Image / Video
-                <input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
-              </label>
-              <button id="agy-export-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Export JSON
-              </button>
-              <button id="agy-import-toggle" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Import JSON
-              </button>
-              <button id="agy-reset-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                Reset
-              </button>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
+                  <button id="agy-mode-image" type="button" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#94a3b8'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Image</button>
+                  <button id="agy-mode-video" type="button" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#94a3b8'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Video</button>
+                </div>
+                <input id="agy-wp-toggle" class="agy-sw" type="checkbox" ${st.wpEnabled ? 'checked' : ''} />
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Dimming &amp; Frosted Blur</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Adjust readability overlay and pre-baked glass blur intensity.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                  Dim <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 84px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                  <span id="agy-dim-val" style="min-width: 28px; text-align: right; color: #e2e8f0;">${st.dimming}%</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                  Blur <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 72px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                  <span id="agy-blur-val" style="min-width: 26px; text-align: right; color: #e2e8f0;">${st.glassBlur}px</span>
+                </label>
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Upload Custom Media</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Add local PNG, WebP, JPG, or MP4/WebM wallpaper. <span id="agy-upload-status" style="color: #93c5fd;"></span></div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <label style="padding: 4px 11px; border-radius: 7px; background: rgba(255,255,255,0.07); border: 1px solid ${mainTheme.borderColor}; color: #f1f5f9; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                  Upload Media
+                  <input id="agy-wp-upload" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/*" style="display: none;" />
+                </label>
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Sketch → Bloom Reveal</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Smooth contour-to-bloom wallpaper reveal animation.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <button id="agy-replay-reveal-btn" type="button" style="padding: 3px 9px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 11px; cursor: pointer;">Replay</button>
+                <input id="agy-sketch-toggle" class="agy-sw" type="checkbox" ${st.sketchReveal ? 'checked' : ''} />
+              </div>
             </div>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-boot-toggle" type="checkbox" ${st.bootIntro ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Boot Intro + Tawa Voice
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-sketch-toggle" type="checkbox" ${st.sketchReveal ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Sketch → Bloom Reveal
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-greeting-toggle" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Custom Greeting
-              </label>
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
-                <input id="agy-task-voice-toggle" type="checkbox" ${st.taskVoiceEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
-                Task Completion Voice
-              </label>
-              <span id="agy-upload-status" style="font-size: 11.5px; color: #93c5fd;"></span>
+          <div id="agy-presets-section"></div>
+        </div>
+
+        <!-- TAB 2: BOOT SCREEN -->
+        <div class="agy-tab-pane" data-agy-pane="boot" style="display: none;">
+          <div class="agy-pane-h1">Boot Screen</div>
+          <div class="agy-pane-sub">Customize startup animation style, voice language, and background artwork.</div>
+          <div class="agy-studio-card">
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Enable Boot Intro</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Play startup sequence when Antigravity opens.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <button id="agy-replay-boot-btn" type="button" style="padding: 4px 11px; border-radius: 6px; background: rgba(255,255,255,0.07); border: 1px solid ${mainTheme.borderColor}; color: #e2e8f0; font-size: 11.5px; cursor: pointer;">▶ Replay Intro</button>
+                <input id="agy-boot-toggle" class="agy-sw" type="checkbox" ${st.bootIntro ? 'checked' : ''} />
+              </div>
             </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <button id="agy-custom-vg-toggle" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Voice &amp; Greetings ▾
-              </button>
-              <button id="agy-replay-boot-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Replay Intro
-              </button>
-              <button id="agy-replay-reveal-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid ${mainTheme.borderColor}; color: #e4e4e7; font-size: 11.5px; cursor: pointer;">
-                Replay Reveal
-              </button>
+            <div style="display: flex; flex-direction: column; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(255,255,255,0.06);">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Animation Preset</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Select your startup animation style with live miniature preview.</div>
+              </div>
+              <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+                ${[
+                  {
+                    val: 'chill',
+                    label: 'Chill',
+                    desc: 'Slow-zoom artwork · ~3.7s',
+                    stage: `
+                      <div style="position:absolute;inset:-4px;background:url('${effBootBg}') center 25%/cover no-repeat;opacity:0.62;will-change:transform;animation:agyPrevZoom 5s ease-in-out infinite;"></div>
+                      <div style="position:absolute;inset:0;background:radial-gradient(circle,rgba(6,14,36,0.22),rgba(4,9,24,0.82));"></div>
+                      <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:4px;">
+                        <div style="font-size:9px;font-weight:600;letter-spacing:0.2em;color:#f0f7ff;">ANTIGRAVITY</div>
+                        <div style="font-size:7px;letter-spacing:0.1em;color:rgba(191,219,254,0.78);">no rush · take it slow</div>
+                        <div style="width:52px;height:2px;border-radius:999px;background:rgba(148,163,184,0.25);overflow:hidden;margin-top:2px;"><div style="width:100%;height:100%;transform-origin:left center;background:linear-gradient(90deg,#3b82f6,#93c5fd);will-change:transform;animation:agyPrevBar 2.8s ease-in-out infinite;"></div></div>
+                      </div>`
+                  },
+                  {
+                    val: 'minimal',
+                    label: 'Minimal',
+                    desc: 'Fast clean fade · ~1.9s',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;opacity:0.35;"></div>
+                      <div style="position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:5px;">
+                        <div style="font-size:9px;font-weight:500;letter-spacing:0.22em;color:#e2e8f0;">ANTIGRAVITY</div>
+                        <div style="width:44px;height:1.5px;border-radius:999px;background:rgba(148,163,184,0.25);overflow:hidden;"><div style="width:100%;height:100%;transform-origin:left center;background:#60a5fa;will-change:transform;animation:agyPrevBar 1.6s ease-in-out infinite;"></div></div>
+                      </div>`
+                  },
+                  {
+                    val: 'cyber',
+                    label: 'Cyber HUD',
+                    desc: 'Telemetry scanline HUD',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;opacity:0.35;"></div>
+                      <div style="position:absolute;top:0;left:0;right:0;height:10px;background:linear-gradient(180deg,transparent,rgba(96,165,250,0.32),transparent);will-change:transform,opacity;animation:agyPrevScan 2.2s linear infinite;"></div>
+                      <div style="position:absolute;top:5px;left:7px;font-size:6.5px;font-family:ui-monospace,monospace;color:#93c5fd;">[01/04]</div>
+                      <div style="position:absolute;bottom:5px;right:7px;font-size:6.5px;font-family:ui-monospace,monospace;color:#64748b;">SYS_OK</div>
+                      <div style="position:relative;z-index:2;font-size:8.5px;font-family:ui-monospace,monospace;letter-spacing:0.16em;color:#e0f2fe;border:1px solid rgba(96,165,250,0.35);padding:3px 7px;border-radius:4px;background:rgba(5,12,28,0.65);">VERIFYING</div>`
+                  },
+                  {
+                    val: 'glass',
+                    label: 'Frosted Iris',
+                    desc: 'Circular aperture bloom · ~2.8s',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;filter:brightness(0.62);"></div>
+                      <div style="position:absolute;width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(147,197,253,0.75);animation:agyPrevIris 2s ease-out infinite;"></div>
+                      <div style="position:relative;z-index:2;font-size:8.5px;font-weight:600;letter-spacing:0.18em;color:#f0f7ff;">IRIS</div>`
+                  },
+                  {
+                    val: 'curtain',
+                    label: 'Cinema Curtain',
+                    desc: 'Split letterbox reveal · ~2.6s',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;filter:brightness(0.65);"></div>
+                      <div style="position:absolute;top:0;left:0;right:0;height:50%;background:#040814;border-bottom:1px solid rgba(96,165,250,0.45);animation:agyPrevCurtainT 2.6s ease-in-out infinite;"></div>
+                      <div style="position:absolute;bottom:0;left:0;right:0;height:50%;background:#040814;border-top:1px solid rgba(96,165,250,0.45);animation:agyPrevCurtainB 2.6s ease-in-out infinite;"></div>
+                      <div style="position:relative;z-index:2;font-size:8.5px;font-weight:500;letter-spacing:0.24em;color:#f8fafc;">CINEMA</div>`
+                  },
+                  {
+                    val: 'ripple',
+                    label: 'Cobalt Ripple',
+                    desc: 'Concentric sonar rings · ~2.9s',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;filter:brightness(0.5);"></div>
+                      <div style="position:absolute;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(96,165,250,0.75);animation:agyPrevRipple 2.2s ease-out infinite;"></div>
+                      <div style="position:absolute;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(147,197,253,0.65);animation:agyPrevRipple 2.2s ease-out 0.7s infinite;"></div>
+                      <div style="position:relative;z-index:2;font-size:8.5px;font-weight:600;letter-spacing:0.16em;color:#e0f2fe;">RIPPLE</div>`
+                  },
+                  {
+                    val: 'typewriter',
+                    label: 'Terminal Type',
+                    desc: 'Minimalist CLI prompt · ~2.7s',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;filter:brightness(0.28) blur(1px);"></div>
+                      <div style="position:relative;z-index:2;font-family:ui-monospace,monospace;font-size:8.5px;color:#93c5fd;padding:3px 7px;border-radius:4px;background:rgba(5,12,28,0.8);border:1px solid rgba(96,165,250,0.35);display:inline-flex;align-items:center;">
+                        <span style="display:inline-block;overflow:hidden;white-space:nowrap;animation:agyPrevType 2.2s steps(12,end) infinite;">&gt; agy --ready</span>
+                      </div>`
+                  },
+                  {
+                    val: 'aurora',
+                    label: 'Aurora Drift',
+                    desc: 'Soft glowing light wave · ~3.2s',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;filter:brightness(0.55);"></div>
+                      <div style="position:absolute;inset:-10%;background:linear-gradient(115deg,transparent 25%,rgba(56,189,248,0.38) 45%,rgba(129,140,248,0.42) 60%,transparent 80%);animation:agyPrevAurora 3s ease-in-out infinite;"></div>
+                      <div style="position:relative;z-index:2;font-size:8.5px;font-weight:600;letter-spacing:0.2em;color:#f0f7ff;">AURORA</div>`
+                  },
+                  {
+                    val: 'vinyl',
+                    label: 'Lo-Fi Vinyl',
+                    desc: 'Spinning record deck · ~3.4s',
+                    stage: `
+                      <div style="position:absolute;inset:0;background:url('${effBootBg}') center 25%/cover no-repeat;filter:brightness(0.45);"></div>
+                      <div style="position:relative;z-index:2;width:34px;height:34px;border-radius:50%;background:repeating-radial-gradient(circle,#090d1a 0px,#090d1a 2px,#1e293b 3px,#090d1a 4px);border:1.5px solid rgba(147,197,253,0.45);display:flex;align-items:center;justify-content:center;animation:agyPrevSpin 2.6s linear infinite;">
+                        <div style="width:12px;height:12px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#60a5fa);display:flex;align-items:center;justify-content:center;"><div style="width:3px;height:3px;border-radius:50%;background:#050a18;"></div></div>
+                      </div>`
+                  }
+                ].map((item) => {
+                  const isSel = st.bootStyle === item.val;
+                  return `
+                    <button type="button" class="agy-boot-style-btn" data-boot-style="${item.val}" style="text-align: left; padding: 8px; border-radius: 9px; cursor: pointer; display: flex; flex-direction: column; gap: 7px; border: 1px solid ${isSel ? mainTheme.primary : 'rgba(255,255,255,0.12)'}; background: ${isSel ? 'rgba(59,130,246,0.18)' : 'rgba(255,255,255,0.03)'}; color: ${isSel ? '#ffffff' : '#cbd5e1'}; transition: border-color 140ms ease, background 140ms ease;">
+                      <div style="position: relative; width: 100%; height: 68px; border-radius: 6px; overflow: hidden; contain: strict; background: #050a18; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.08);">
+                        ${item.stage}
+                      </div>
+                      <div>
+                        <div style="font-size: 12px; font-weight: 600; color: ${isSel ? '#ffffff' : '#e2e8f0'};">${item.label}</div>
+                        <div style="font-size: 10.5px; color: #94a3b8;">${item.desc}</div>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Boot Voice Language</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Select Japanese, English, or random Mix for startup voice lines.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 5px;">
+                ${[['ja', 'JP'], ['en', 'EN'], ['mix', 'Mix']].map(([val, label]) => `
+                  <button type="button" class="agy-boot-lang-btn" data-boot-lang="${val}" style="padding: 4px 10px; border-radius: 6px; font-size: 11.5px; cursor: pointer; border: 1px solid ${st.bootVoiceLang === val ? mainTheme.primary : 'rgba(255,255,255,0.12)'}; background: ${st.bootVoiceLang === val ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.04)'}; color: ${st.bootVoiceLang === val ? '#ffffff' : '#94a3b8'};">${label}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Boot Background Image</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Upload a custom image displayed during the startup intro.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <div id="agy-boot-bg-preview" style="width: 52px; height: 30px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.16); background: url('${effBootBg}') center center / cover no-repeat;"></div>
+                <label style="padding: 4px 10px; border-radius: 6px; background: rgba(255,255,255,0.07); border: 1px solid ${mainTheme.borderColor}; color: #f1f5f9; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                  Upload BG
+                  <input id="agy-boot-bg-upload" type="file" accept="image/*" style="display: none;" />
+                </label>
+                <button id="agy-boot-bg-reset" type="button" style="padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); color: #94a3b8; font-size: 11.5px; cursor: pointer;">Reset</button>
+              </div>
             </div>
           </div>
-          <div id="agy-custom-vg-box" style="display: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08);">
+        </div>
+
+        <!-- TAB 3: PIXEL COMPANION -->
+        <div class="agy-tab-pane" data-agy-pane="mascot" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">
+            <div>
+              <div class="agy-pane-h1">Pixel Companion</div>
+              <div class="agy-pane-sub" style="margin-bottom: 0;">1,000 pixel-art companions across 81 folders (75 anime series + 6 collections). Loaded per-folder for zero lag.</div>
+            </div>
+            <button id="agy-mascot-off-btn" type="button" style="padding: 5px 11px; border-radius: 7px; border: 1px solid ${(!st.prismMascot || st.prismMascotType === 'off') ? '#ef4444' : 'rgba(255,255,255,0.14)'}; background: ${(!st.prismMascot || st.prismMascotType === 'off') ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.05)'}; color: ${(!st.prismMascot || st.prismMascotType === 'off') ? '#fca5a5' : '#cbd5e1'}; font-size: 11.5px; cursor: pointer;">${(!st.prismMascot || st.prismMascotType === 'off') ? 'Companion: OFF' : 'Turn Off Companion'}</button>
+          </div>
+
+          <div class="agy-studio-card">
+            <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap;">
+              <button id="agy-mascot-folders-btn" type="button" style="padding: 6px 10px; border-radius: 7px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); color: #e2e8f0; font-size: 11.5px; cursor: pointer; white-space: nowrap;">📁 Folders</button>
+              <select id="agy-mascot-folder-select" style="padding: 6px 10px; border-radius: 7px; background: rgba(2,6,23,0.75); border: 1px solid rgba(255,255,255,0.14); color: #f8fafc; font-size: 12px; outline: none; max-width: 240px;"></select>
+              <input id="agy-mascot-search" type="text" placeholder="Search character or anime..." style="flex: 1; min-width: 170px; padding: 6px 10px; border-radius: 7px; background: rgba(2,6,23,0.62); border: 1px solid rgba(255,255,255,0.12); color: #f8fafc; font-size: 12px; outline: none;" />
+              <span id="agy-mascot-count" style="font-size: 11px; color: #94a3b8; white-space: nowrap;"></span>
+            </div>
+            <div id="agy-mascot-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: PRISM EFFECTS -->
+        <div class="agy-tab-pane" data-agy-pane="prism" style="display: none;">
+          <div class="agy-pane-h1">Prism Effects</div>
+          <div class="agy-pane-sub">Lightweight optical UI enhancements powered by the native Rust daemon.</div>
+          <div class="agy-studio-card">
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Corner Radius Style</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Adjust roundness of bubbles, cards, composer, and code blocks.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 5px;">
+                ${['sharp', 'balanced', 'round'].map((c) => `
+                  <button type="button" class="agy-prism-corner-btn" data-corner="${c}" style="padding: 4px 10px; border-radius: 6px; font-size: 11.5px; text-transform: capitalize; cursor: pointer; border: 1px solid ${st.prismCornerStyle === c ? mainTheme.primary : 'rgba(255,255,255,0.12)'}; background: ${st.prismCornerStyle === c ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.04)'}; color: ${st.prismCornerStyle === c ? '#ffffff' : '#94a3b8'};">${c}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Smooth Caret</div><div style="font-size: 11.5px; color: #94a3b8;">Smooth gliding accent cursor when typing in the prompt box.</div></div>
+              <input id="agy-prism-caret-toggle" class="agy-sw" type="checkbox" ${st.prismSmoothCaret ? 'checked' : ''} />
+            </div>
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Click Ripple</div><div style="font-size: 11.5px; color: #94a3b8;">Subtle optical ripple feedback on interactive clicks.</div></div>
+              <input id="agy-prism-ripple-toggle" class="agy-sw" type="checkbox" ${st.prismClickRipple ? 'checked' : ''} />
+            </div>
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Ink Stream</div><div style="font-size: 11.5px; color: #94a3b8;">Soft fade-in motion for incoming AI response paragraphs.</div></div>
+              <input id="agy-prism-ink-toggle" class="agy-sw" type="checkbox" ${st.prismInkStream ? 'checked' : ''} />
+            </div>
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Code Block Fold</div><div style="font-size: 11.5px; color: #94a3b8;">Add Fold / Expand toggle on long code blocks (18+ lines).</div></div>
+              <input id="agy-prism-fold-toggle" class="agy-sw" type="checkbox" ${st.prismCodeFold ? 'checked' : ''} />
+            </div>
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">512K Context Vial</div><div style="font-size: 11.5px; color: #94a3b8;">Compact live token &amp; Rust daemon RAM indicator in bottom-right.</div></div>
+              <input id="agy-prism-vial-toggle" class="agy-sw" type="checkbox" ${st.prismContextVial ? 'checked' : ''} />
+            </div>
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Thought Translator (Rust)</div><div style="font-size: 11.5px; color: #94a3b8;">One-click Indonesian translation button (🌐 ID) on Thought blocks.</div></div>
+              <input id="agy-prism-tr-toggle" class="agy-sw" type="checkbox" ${st.prismThoughtTranslator ? 'checked' : ''} />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: VOICE & GREETINGS -->
+        <div class="agy-tab-pane" data-agy-pane="voice" style="display: none;">
+          <div class="agy-pane-h1">Voice &amp; Greetings</div>
+          <div class="agy-pane-sub">Manage random task completion voice clips and custom empty-chat greetings.</div>
+          <div class="agy-studio-card">
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Task Completion Voice</div><div style="font-size: 11.5px; color: #94a3b8;">Play a random audio clip whenever the agent finishes a turn.</div></div>
+              <input id="agy-task-voice-toggle" class="agy-sw" type="checkbox" ${st.taskVoiceEnabled ? 'checked' : ''} />
+            </div>
+            <div class="agy-set-row">
+              <div><div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Custom Greetings</div><div style="font-size: 11.5px; color: #94a3b8;">Show rotating greeting lines on empty conversation screens.</div></div>
+              <input id="agy-greeting-toggle" class="agy-sw" type="checkbox" ${st.tawaGreeting ? 'checked' : ''} />
+            </div>
+          </div>
+          <div id="agy-custom-vg-box" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
             <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Task Completion Voice (Random)</span>
@@ -249,15 +664,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
             </div>
           </div>
-          <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
-            <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"WLOP Cosmic","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
-            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px;">
-              <span id="agy-import-msg" style="font-size: 12px; color: #fca5a5;"></span>
-              <button id="agy-import-apply" type="button" style="padding: 5px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer;">Apply JSON</button>
-            </div>
-          </div>
         </div>
 
+        <!-- TAB 6: CHAT & AVATARS -->
+        <div class="agy-tab-pane" data-agy-pane="chat" style="display: none;">
+          <div class="agy-pane-h1">Chat &amp; Avatars</div>
+          <div class="agy-pane-sub">Customize user &amp; agent avatars, chat bubble frames, and input box style.</div>
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div>
@@ -361,10 +773,31 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             }).join('')}
           </div>
         </div>
-
-        <div id="agy-presets-section"></div>
+        </div>
+        </div>
       </div>
     `;
+
+    // Wire native Settings-style left sidebar tab navigation & master switch
+    const masterSwitch = container.querySelector('#agy-studio-master-switch');
+    if (masterSwitch) {
+      masterSwitch.addEventListener('change', (e) => {
+        applyTheme({ themeEnabled: Boolean(e.target.checked) });
+      });
+    }
+    const navItems = container.querySelectorAll('.agy-nav-item');
+    const tabPanes = container.querySelectorAll('.agy-tab-pane');
+    navItems.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.agyNav || 'appearance';
+        navItems.forEach((b) => b.classList.toggle('active', b === btn));
+        tabPanes.forEach((p) => {
+          p.style.display = p.dataset.agyPane === target ? 'block' : 'none';
+        });
+        const scroller = container.querySelector('#agy-theme-scroll-container');
+        if (scroller) scroller.scrollTop = 0;
+      });
+    });
 
     function updateInputPreviews(bName) {
       const activeTh = THEMES[bName] || THEMES[DEFAULT_THEME_KEY];
@@ -799,7 +1232,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting'];
+          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting', 'prismSmoothCaret', 'prismClickRipple', 'prismInkStream', 'prismCodeFold', 'prismMascot', 'prismMascotType', 'prismContextVial', 'prismThoughtTranslator', 'prismCornerStyle', 'bootStyle', 'bootVoiceLang', 'customBootBg'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -833,6 +1266,18 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem(STORAGE_TASK_VOICE_ENABLED);
       localStorage.removeItem(STORAGE_TASK_VOICE_VOL);
       localStorage.removeItem(STORAGE_CUSTOM_GREETINGS);
+      localStorage.removeItem(STORAGE_PRISM_CARET);
+      localStorage.removeItem(STORAGE_PRISM_RIPPLE);
+      localStorage.removeItem(STORAGE_PRISM_INK);
+      localStorage.removeItem(STORAGE_PRISM_CODE_FOLD);
+      localStorage.removeItem(STORAGE_PRISM_MASCOT);
+      localStorage.removeItem(STORAGE_PRISM_MASCOT_TYPE);
+      localStorage.removeItem(STORAGE_PRISM_VIAL);
+      localStorage.removeItem(STORAGE_PRISM_TRANSLATE);
+      localStorage.removeItem(STORAGE_PRISM_CORNER);
+      localStorage.removeItem(STORAGE_BOOT_STYLE);
+      localStorage.removeItem(STORAGE_BOOT_VOICE_LANG);
+      localStorage.removeItem(STORAGE_CUSTOM_BOOT_BG);
       const defTh = THEMES[DEFAULT_THEME_KEY] || {};
       const defMode = defTh.wallpaperVideo ? 'video' : 'image';
       applyTheme({
@@ -855,7 +1300,19 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         avatarRadius: 50,
         bootIntro: true,
         sketchReveal: true,
-        tawaGreeting: true
+        tawaGreeting: true,
+        prismSmoothCaret: true,
+        prismClickRipple: true,
+        prismInkStream: true,
+        prismCodeFold: true,
+        prismMascot: true,
+        prismMascotType: 'pack_bocchi-the-rock__ryo-yamada',
+        prismContextVial: true,
+        prismThoughtTranslator: true,
+        prismCornerStyle: 'balanced',
+        bootStyle: 'chill',
+        bootVoiceLang: 'ja',
+        customBootBg: ''
       });
       syncModeButtons(defMode);
       if (bootToggle) bootToggle.checked = true;
@@ -904,6 +1361,335 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const taskVoiceToggle = container.querySelector('#agy-task-voice-toggle');
     const customVgToggle = container.querySelector('#agy-custom-vg-toggle');
     const customVgBox = container.querySelector('#agy-custom-vg-box');
+    const prismFxToggle = container.querySelector('#agy-prism-fx-toggle');
+    const prismFxBox = container.querySelector('#agy-prism-fx-box');
+    const prismCaretToggle = container.querySelector('#agy-prism-caret-toggle');
+    const prismRippleToggle = container.querySelector('#agy-prism-ripple-toggle');
+    const prismInkToggle = container.querySelector('#agy-prism-ink-toggle');
+    const prismFoldToggle = container.querySelector('#agy-prism-fold-toggle');
+    const prismMascotToggle = container.querySelector('#agy-prism-mascot-toggle');
+    const mascotGrid = container.querySelector('#agy-mascot-grid');
+    const mascotSearchInput = container.querySelector('#agy-mascot-search');
+    const mascotCountEl = container.querySelector('#agy-mascot-count');
+    const mascotFolderSelect = container.querySelector('#agy-mascot-folder-select');
+    const mascotFoldersBtn = container.querySelector('#agy-mascot-folders-btn');
+    const mascotOffBtn = container.querySelector('#agy-mascot-off-btn');
+
+    let packManifest = window.__AGY_COMPANION_MANIFEST__ || { folders: [], items: [] };
+    let mascotViewMode = 'folder'; // 'folders' | 'folder'
+    let activeFolderId = (() => {
+      const curId = String(getState().prismMascotType || '');
+      if (curId.startsWith('pack_')) {
+        const sep = curId.indexOf('__');
+        if (sep > 5) return curId.slice(5, sep);
+      }
+      return 'bocchi-the-rock';
+    })();
+    let mascotSearchQuery = '';
+    let mascotPage = 0;
+    const PAGE_SIZE = 36;
+
+    function syncOffButton() {
+      if (!mascotOffBtn) return;
+      const cur = getState();
+      const isOff = !cur.prismMascot || cur.prismMascotType === 'off';
+      mascotOffBtn.style.border = `1px solid ${isOff ? '#ef4444' : 'rgba(255,255,255,0.14)'}`;
+      mascotOffBtn.style.background = isOff ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.05)';
+      mascotOffBtn.style.color = isOff ? '#fca5a5' : '#cbd5e1';
+      mascotOffBtn.textContent = isOff ? 'Companion: OFF' : 'Turn Off Companion';
+    }
+
+    function populateFolderSelect() {
+      if (!mascotFolderSelect) return;
+      const all = packManifest.folders || [];
+      const colFolders = all.filter((f) => f.group === 'collections');
+      const animeFolders = all.filter((f) => f.group !== 'collections');
+      const colOpts = colFolders.map((f) =>
+        `<option value="${escapeHtml(f.id)}" ${activeFolderId === f.id ? 'selected' : ''}>${escapeHtml(f.name)} (${f.count})</option>`
+      ).join('');
+      const animeOpts = animeFolders.map((f) =>
+        `<option value="${escapeHtml(f.id)}" ${activeFolderId === f.id ? 'selected' : ''}>${escapeHtml(f.name)} (${f.count})</option>`
+      ).join('');
+      mascotFolderSelect.innerHTML = `<optgroup label="Collections (${colFolders.length})">${colOpts}</optgroup><optgroup label="Anime Series (${animeFolders.length})">${animeOpts}</optgroup>`;
+      if (activeFolderId) mascotFolderSelect.value = activeFolderId;
+    }
+
+    function renderMascotGrid() {
+      if (!mascotGrid) return;
+      syncOffButton();
+      const curSt = getState();
+      const curTh = THEMES[curSt.themeName] || mainTheme;
+      const q = mascotSearchQuery.trim().toLowerCase();
+
+      // Mode 1: Folder Directory Grid (81 folders, zero heavy SVGs)
+      if (mascotViewMode === 'folders' && !q) {
+        mascotGrid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(156px, 1fr))';
+        const allFolders = packManifest.folders || [];
+        if (mascotCountEl) mascotCountEl.textContent = `${allFolders.length} folders`;
+        mascotGrid.innerHTML = allFolders.map((f) => {
+          const isCur = activeFolderId === f.id;
+          const tag = f.group === 'collections' ? 'Collection' : 'Anime';
+          return `
+            <button type="button" class="agy-folder-card-btn" data-folder-id="${escapeHtml(f.id)}" style="text-align: left; padding: 10px 11px; border-radius: 9px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; border: 1px solid ${isCur ? curTh.primary : 'rgba(255,255,255,0.10)'}; background: ${isCur ? 'rgba(59,130,246,0.18)' : 'rgba(255,255,255,0.03)'}; color: #e2e8f0; transition: border-color 140ms ease, background 140ms ease;">
+              <div style="font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">📁 ${escapeHtml(f.name)}</div>
+              <div style="font-size: 10.5px; color: #94a3b8;">${f.count} companions · ${tag}</div>
+            </button>
+          `;
+        }).join('');
+        mascotGrid.querySelectorAll('.agy-folder-card-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeFolderId = btn.dataset.folderId || 'bocchi-the-rock';
+            mascotViewMode = 'folder';
+            mascotPage = 0;
+            if (mascotFolderSelect) mascotFolderSelect.value = activeFolderId;
+            renderMascotGrid();
+          });
+        });
+        return;
+      }
+
+      // Mode 2: Inside a single folder OR cross-folder search (paginated to 36 max per page for zero lag)
+      mascotGrid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(104px, 1fr))';
+      const matched = q
+        ? (packManifest.items || []).filter((it) =>
+            it.name.toLowerCase().includes(q) || it.folder.toLowerCase().includes(q)
+          )
+        : (packManifest.items || []).filter((it) => it.folder === activeFolderId);
+
+      const totalPages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+      if (mascotPage >= totalPages) mascotPage = totalPages - 1;
+      if (mascotPage < 0) mascotPage = 0;
+      const pageItems = matched.slice(mascotPage * PAGE_SIZE, (mascotPage + 1) * PAGE_SIZE);
+
+      if (mascotCountEl) {
+        mascotCountEl.textContent = totalPages > 1
+          ? `Page ${mascotPage + 1}/${totalPages} (${matched.length})`
+          : `${matched.length} companion${matched.length === 1 ? '' : 's'}`;
+      }
+
+      if (pageItems.length === 0) {
+        mascotGrid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 24px; font-size: 12px; color: #94a3b8;">${(packManifest.folders || []).length === 0 ? 'Loading 81 companion folders...' : 'No companions found.'}</div>`;
+        return;
+      }
+
+      const cardsHtml = pageItems.map((it) => {
+        const isAct = curSt.prismMascot && curSt.prismMascotType === it.id;
+        const baseImgUrl = resolveMediaUrl(`assets/companions/${it.file}`);
+        const imgUrl = `${baseImgUrl}${baseImgUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(window.__AGY_MOD_VER__ || '2')}`;
+        return `
+          <button type="button" class="agy-mascot-type-btn" data-mascot-type="${escapeHtml(it.id)}" style="width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 6px; border-radius: 10px; cursor: pointer; border: 1px solid ${isAct ? curTh.primary : 'rgba(255,255,255,0.10)'}; background: ${isAct ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.03)'}; color: ${isAct ? '#ffffff' : '#cbd5e1'}; transition: border-color 140ms ease, background 140ms ease;">
+            <img src="${imgUrl}" loading="lazy" alt="${escapeHtml(it.name)}" style="width: 42px; height: 36px; object-fit: contain; image-rendering: pixelated; pointer-events: none;" />
+            <span style="font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;">${escapeHtml(it.name)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const pagerHtml = totalPages > 1 ? `
+        <div style="grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 10px; padding-top: 8px; margin-top: 4px; border-top: 1px solid rgba(255,255,255,0.07);">
+          <button type="button" id="agy-mascot-prev-page" ${mascotPage === 0 ? 'disabled' : ''} style="padding: 4px 12px; border-radius: 6px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); color: ${mascotPage === 0 ? '#475569' : '#e2e8f0'}; font-size: 11.5px; cursor: ${mascotPage === 0 ? 'default' : 'pointer'};">← Prev</button>
+          <span style="font-size: 11.5px; color: #94a3b8;">Page ${mascotPage + 1} of ${totalPages}</span>
+          <button type="button" id="agy-mascot-next-page" ${mascotPage >= totalPages - 1 ? 'disabled' : ''} style="padding: 4px 12px; border-radius: 6px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); color: ${mascotPage >= totalPages - 1 ? '#475569' : '#e2e8f0'}; font-size: 11.5px; cursor: ${mascotPage >= totalPages - 1 ? 'default' : 'pointer'};">Next →</button>
+        </div>
+      ` : '';
+
+      mascotGrid.innerHTML = cardsHtml + pagerHtml;
+
+      mascotGrid.querySelectorAll('.agy-mascot-type-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mt = btn.dataset.mascotType || 'pack_bocchi-the-rock__ryo-yamada';
+          applyTheme({ prismMascotType: mt, prismMascot: mt !== 'off' });
+          if (prismMascotToggle) prismMascotToggle.checked = mt !== 'off';
+          renderMascotGrid();
+        });
+      });
+
+      const prevBtn = mascotGrid.querySelector('#agy-mascot-prev-page');
+      const nextBtn = mascotGrid.querySelector('#agy-mascot-next-page');
+      if (prevBtn) prevBtn.addEventListener('click', () => { mascotPage = Math.max(0, mascotPage - 1); renderMascotGrid(); });
+      if (nextBtn) nextBtn.addEventListener('click', () => { mascotPage = Math.min(totalPages - 1, mascotPage + 1); renderMascotGrid(); });
+    }
+
+    if (mascotSearchInput) {
+      mascotSearchInput.addEventListener('input', (e) => {
+        mascotSearchQuery = String(e.target.value || '');
+        mascotPage = 0;
+        renderMascotGrid();
+      });
+    }
+    if (mascotFolderSelect) {
+      mascotFolderSelect.addEventListener('change', (e) => {
+        activeFolderId = String(e.target.value || 'bocchi-the-rock');
+        mascotViewMode = 'folder';
+        mascotSearchQuery = '';
+        mascotPage = 0;
+        if (mascotSearchInput) mascotSearchInput.value = '';
+        renderMascotGrid();
+      });
+    }
+    if (mascotFoldersBtn) {
+      mascotFoldersBtn.addEventListener('click', () => {
+        mascotViewMode = mascotViewMode === 'folders' ? 'folder' : 'folders';
+        mascotSearchQuery = '';
+        mascotPage = 0;
+        if (mascotSearchInput) mascotSearchInput.value = '';
+        renderMascotGrid();
+      });
+    }
+    if (mascotOffBtn) {
+      mascotOffBtn.addEventListener('click', () => {
+        const cur = getState();
+        const isOff = !cur.prismMascot || cur.prismMascotType === 'off';
+        if (isOff) {
+          applyTheme({ prismMascot: true, prismMascotType: 'pack_bocchi-the-rock__ryo-yamada' });
+        } else {
+          applyTheme({ prismMascot: false, prismMascotType: 'off' });
+        }
+        renderMascotGrid();
+      });
+    }
+
+    populateFolderSelect();
+    renderMascotGrid();
+    if (typeof loadCompanionPackManifest === 'function') {
+      loadCompanionPackManifest().then((m) => {
+        packManifest = m || { folders: [], items: [] };
+        if (!(packManifest.folders || []).some((f) => f.id === activeFolderId)) {
+          activeFolderId = (packManifest.folders && packManifest.folders[0] && packManifest.folders[0].id) || 'bocchi-the-rock';
+        }
+        populateFolderSelect();
+        renderMascotGrid();
+      });
+    }
+    const prismVialToggle = container.querySelector('#agy-prism-vial-toggle');
+    const prismTrToggle = container.querySelector('#agy-prism-tr-toggle');
+    if (prismVialToggle) {
+      prismVialToggle.addEventListener('change', (e) => applyTheme({ prismContextVial: Boolean(e.target.checked) }));
+    }
+    if (prismTrToggle) {
+      prismTrToggle.addEventListener('change', (e) => applyTheme({ prismThoughtTranslator: Boolean(e.target.checked) }));
+    }
+    if (prismMascotToggle) {
+      prismMascotToggle.addEventListener('change', (e) => applyTheme({ prismMascot: Boolean(e.target.checked) }));
+    }
+    const prismCornerBtns = container.querySelectorAll('.agy-prism-corner-btn');
+    const bootStyleBtns = container.querySelectorAll('.agy-boot-style-btn');
+    const bootLangBtns = container.querySelectorAll('.agy-boot-lang-btn');
+    bootLangBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bl = btn.dataset.bootLang || 'ja';
+        applyTheme({ bootVoiceLang: bl });
+        const curTh = THEMES[getState().themeName] || mainTheme;
+        bootLangBtns.forEach((b) => {
+          const active = b.dataset.bootLang === bl;
+          b.style.border = `1px solid ${active ? curTh.primary : 'rgba(255,255,255,0.14)'}`;
+          b.style.background = active ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.05)';
+          b.style.color = active ? '#ffffff' : '#a1a1aa';
+        });
+      });
+    });
+    bootStyleBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const bs = btn.dataset.bootStyle || 'chill';
+        try { localStorage.setItem(STORAGE_BOOT_STYLE, bs); } catch (e) {}
+        applyTheme({ bootStyle: bs });
+        const curTh = THEMES[getState().themeName] || mainTheme;
+        bootStyleBtns.forEach((b) => {
+          const active = b.dataset.bootStyle === bs;
+          b.style.border = `1px solid ${active ? curTh.primary : 'rgba(255,255,255,0.14)'}`;
+          b.style.background = active ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.05)';
+          b.style.color = active ? '#ffffff' : '#a1a1aa';
+        });
+      });
+    });
+    const bootCfgToggle = container.querySelector('#agy-boot-cfg-toggle');
+    const bootCfgBox = container.querySelector('#agy-boot-cfg-box');
+    const mascotCfgToggle = container.querySelector('#agy-mascot-cfg-toggle');
+    const mascotCfgBox = container.querySelector('#agy-mascot-cfg-box');
+    if (bootCfgToggle && bootCfgBox) {
+      bootCfgToggle.addEventListener('click', () => {
+        const open = bootCfgBox.style.display === 'flex';
+        bootCfgBox.style.display = open ? 'none' : 'flex';
+        bootCfgToggle.textContent = open ? 'Boot ▾' : 'Boot ▴';
+      });
+    }
+    if (mascotCfgToggle && mascotCfgBox) {
+      mascotCfgToggle.addEventListener('click', () => {
+        const open = mascotCfgBox.style.display === 'flex';
+        mascotCfgBox.style.display = open ? 'none' : 'flex';
+        mascotCfgToggle.textContent = open ? 'Mascot ▾' : 'Mascot ▴';
+      });
+    }
+    if (prismFxToggle && prismFxBox) {
+      prismFxToggle.addEventListener('click', () => {
+        const open = prismFxBox.style.display === 'flex';
+        prismFxBox.style.display = open ? 'none' : 'flex';
+        prismFxToggle.textContent = open ? 'Prism ▾' : 'Prism ▴';
+      });
+    }
+    const bootBgUpload = container.querySelector('#agy-boot-bg-upload');
+    const bootBgReset = container.querySelector('#agy-boot-bg-reset');
+    const bootBgPreview = container.querySelector('#agy-boot-bg-preview');
+    if (bootBgUpload) {
+      bootBgUpload.addEventListener('change', async (e) => {
+        const file = e.target && e.target.files && e.target.files[0];
+        if (!file) return;
+        if (uploadStatus) uploadStatus.textContent = 'Uploading Boot BG...';
+        let mediaUrl = '';
+        const uploaded = await uploadMediaToServer(file, file.name || 'boot_bg.webp');
+        if (uploaded && uploaded.url) {
+          mediaUrl = uploaded.url;
+        } else {
+          mediaUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => resolve('');
+            reader.readAsDataURL(file);
+          });
+        }
+        bootBgUpload.value = '';
+        if (mediaUrl) {
+          applyTheme({ customBootBg: mediaUrl });
+          if (bootBgPreview) {
+            bootBgPreview.style.backgroundImage = `url('${sanitizeCssUrl(resolveMediaUrl(mediaUrl))}')`;
+          }
+          if (uploadStatus) uploadStatus.textContent = 'Boot BG updated!';
+        }
+      });
+    }
+    if (bootBgReset) {
+      bootBgReset.addEventListener('click', () => {
+        applyTheme({ customBootBg: '' });
+        if (bootBgPreview) {
+          bootBgPreview.style.backgroundImage = `url('${sanitizeCssUrl(resolveMediaUrl('assets/ryo-yamada-poster.jpg'))}')`;
+        }
+        if (uploadStatus) uploadStatus.textContent = 'Boot BG reset to default.';
+      });
+    }
+    if (prismCaretToggle) {
+      prismCaretToggle.addEventListener('change', (e) => applyTheme({ prismSmoothCaret: Boolean(e.target.checked) }));
+    }
+    if (prismRippleToggle) {
+      prismRippleToggle.addEventListener('change', (e) => applyTheme({ prismClickRipple: Boolean(e.target.checked) }));
+    }
+    if (prismInkToggle) {
+      prismInkToggle.addEventListener('change', (e) => applyTheme({ prismInkStream: Boolean(e.target.checked) }));
+    }
+    if (prismFoldToggle) {
+      prismFoldToggle.addEventListener('change', (e) => applyTheme({ prismCodeFold: Boolean(e.target.checked) }));
+    }
+    prismCornerBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const corner = btn.dataset.corner || 'balanced';
+        applyTheme({ prismCornerStyle: corner });
+        const curTh = THEMES[getState().themeName] || mainTheme;
+        prismCornerBtns.forEach((b) => {
+          const active = b.dataset.corner === corner;
+          b.style.border = `1px solid ${active ? curTh.primary : 'rgba(255,255,255,0.14)'}`;
+          b.style.background = active ? 'rgba(59,130,246,0.22)' : 'rgba(255,255,255,0.05)';
+          b.style.color = active ? '#ffffff' : '#a1a1aa';
+        });
+      });
+    });
     const taskVoiceUpload = container.querySelector('#agy-task-voice-upload');
     const taskVoiceTestBtn = container.querySelector('#agy-task-voice-test');
     const taskVoiceVolSlider = container.querySelector('#agy-task-voice-vol');
@@ -918,7 +1704,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (!taskVoiceListEl) return;
       const voices = getMediaLibrary('audio');
       if (voices.length === 0) {
-        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #71717a; padding: 6px 2px;">No voice files yet. Click "Add Voice" to load one or more .mp3/.wav/.ogg/.m4a files.</div>`;
+        taskVoiceListEl.innerHTML = `<div style="font-size: 11.5px; color: #94a3b8; padding: 6px 2px;">Using built-in <strong>Ryo Yamada Studio Voices</strong> (follows Boot Voice Language: JP / EN / Mix). Click "Add Voice" to override with custom clips.</div>`;
         return;
       }
       taskVoiceListEl.innerHTML = voices.map((v, idx) => `
@@ -951,8 +1737,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     }
     if (taskVoiceVolSlider) {
       taskVoiceVolSlider.addEventListener('input', (e) => {
-        const v = parseInt(e.target.value, 10);
+        const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
         if (taskVoiceVolVal) taskVoiceVolVal.textContent = v + '%';
+        try { localStorage.setItem(STORAGE_TASK_VOICE_VOL, String(v)); } catch (err) {}
+        if (window.__AGY_TASK_AUDIO__) {
+          try { window.__AGY_TASK_AUDIO__.volume = v / 100; } catch (err) {}
+        }
+        if (window.__AGY_BOOT_AUDIO__) {
+          try { window.__AGY_BOOT_AUDIO__.volume = v / 100; } catch (err) {}
+        }
         applyTheme({ taskVoiceVol: v }, { debounceSave: true });
       });
     }

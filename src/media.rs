@@ -964,6 +964,39 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
         return send_json(&mut stream, "200 OK", &val);
     }
 
+    if method == "GET" && pathname == "/prism/telemetry" {
+        let conv = parse_query_param(query, "conv");
+        let val = crate::prism::collect_telemetry(conv.as_deref());
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if method == "POST" && pathname == "/prism/translate" {
+        let mut reader = BodyReader {
+            stream: &mut stream,
+            leftover,
+            pos: 0,
+        };
+        let body = match read_small_body(&mut reader, content_length, is_chunked, MAX_JSON_BODY) {
+            Ok(b) => b,
+            Err(msg) => return send_text(&mut stream, "400 Bad Request", msg),
+        };
+        let parsed: Value = serde_json::from_slice(&body).unwrap_or(Value::Null);
+        let text = parsed.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        let target_lang = parsed.get("target").and_then(|v| v.as_str()).unwrap_or("id");
+        let val = crate::prism::translate_text(text, target_lang);
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if (method == "GET" || method == "HEAD") && pathname == "/prism/file" {
+        let head_only = method == "HEAD";
+        if let Some(raw_path) = parse_query_param(query, "path") {
+            if let Some(file_path) = crate::prism::resolve_omni_file(&raw_path) {
+                return serve_file(&mut stream, &file_path, range_hdr.as_deref(), head_only);
+            }
+        }
+        return send_text(&mut stream, "403 Forbidden", "File not accessible");
+    }
+
     if method == "POST" && pathname == "/upload" {
         return handle_upload(
             &mut stream,

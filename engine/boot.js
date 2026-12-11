@@ -16,14 +16,464 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
     }
     teardownBootOverlay();
 
-    const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(BOOT_ASSETS.starfieldBg || 'assets/starfield-boot-bg.jpg'));
+    const starfieldUrl = sanitizeCssUrl(resolveMediaUrl(st.customBootBg || 'assets/ryo-yamada-poster.jpg'));
     const iconColorUrl = resolveMediaUrl(BOOT_ASSETS.agyColorIcon || 'assets/agy-icon-color.png');
-    const voiceUrls = {
-      1: resolveMediaUrl(BOOT_ASSETS.voice1 || 'assets/voice/tawa_voice1.mp3'),
-      2: resolveMediaUrl(BOOT_ASSETS.voice2 || 'assets/voice/tawa_voice2.mp3'),
-      3: resolveMediaUrl(BOOT_ASSETS.voice3 || 'assets/voice/tawa_voice3.mp3'),
-      4: resolveMediaUrl(BOOT_ASSETS.voice4 || 'assets/voice/tawa_voice4.mp3')
+    const voiceSets = {
+      ja: {
+        1: resolveMediaUrl('assets/voice/ryo_v3_studio/ryo_v3_boot_1.mp3'),
+        2: resolveMediaUrl('assets/voice/ryo_v3_studio/ryo_v3_boot_2.mp3'),
+        3: resolveMediaUrl('assets/voice/ryo_v3_studio/ryo_v3_boot_3.mp3'),
+        4: resolveMediaUrl('assets/voice/ryo_v3_studio/ryo_v3_boot_4.mp3')
+      },
+      en: {
+        1: resolveMediaUrl('assets/voice/ryo_v3_studio_en/en_v3_boot_1.mp3'),
+        2: resolveMediaUrl('assets/voice/ryo_v3_studio_en/en_v3_boot_2.mp3'),
+        3: resolveMediaUrl('assets/voice/ryo_v3_studio_en/en_v3_boot_3.mp3'),
+        4: resolveMediaUrl('assets/voice/ryo_v3_studio_en/en_v3_boot_4.mp3')
+      }
     };
+    const rawLang = st.bootVoiceLang || 'ja';
+    const activeLang = rawLang === 'mix' ? (Math.random() < 0.5 ? 'ja' : 'en') : (rawLang === 'en' ? 'en' : 'ja');
+    const voiceUrls = voiceSets[activeLang];
+
+    const rawSavedStyle = (() => {
+      try { return localStorage.getItem('agy_boot_style_v1'); } catch (e) { return null; }
+    })();
+    const validBootPresets = ['chill', 'minimal', 'cyber', 'glass', 'curtain', 'ripple', 'typewriter', 'aurora', 'vinyl'];
+    const candidatePreset = rawSavedStyle || st.bootStyle || 'chill';
+    const bootPreset = validBootPresets.includes(candidatePreset) ? candidatePreset : 'chill';
+    const customPresets = ['chill', 'minimal', 'glass', 'curtain', 'ripple', 'typewriter', 'aurora', 'vinyl'];
+    if (customPresets.includes(bootPreset)) {
+      const presetDurations = {
+        chill: 3700,
+        minimal: 1900,
+        glass: 2800,
+        curtain: 2600,
+        ripple: 2900,
+        typewriter: 2700,
+        aurora: 3200,
+        vinyl: 3400
+      };
+      const totalMs = presetDurations[bootPreset] || 3000;
+      const isMinimal = bootPreset === 'minimal';
+      const chillStyle = document.createElement('style');
+      chillStyle.id = 'agy-boot-styles';
+      chillStyle.textContent = `
+        @keyframes agyChillZoom {
+          0% { transform: scale3d(1.05, 1.05, 1); opacity: 0; }
+          22% { opacity: ${isMinimal ? '0.38' : '0.62'}; }
+          100% { transform: scale3d(1, 1, 1); opacity: ${isMinimal ? '0.38' : '0.62'}; }
+        }
+        @keyframes agyChillRise {
+          0% { opacity: 0; transform: translate3d(0, 10px, 0); }
+          100% { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        @keyframes agyChillBar {
+          0% { transform: scaleX(0); }
+          100% { transform: scaleX(1); }
+        }
+        @keyframes agyIrisOpen {
+          0% { transform: scale3d(1.12, 1.12, 1); opacity: 0; }
+          45% { opacity: 0.62; }
+          100% { transform: scale3d(1, 1, 1); opacity: 0.62; }
+        }
+        @keyframes agyIrisRing {
+          0% { transform: scale3d(0.55, 0.55, 1); opacity: 0.85; }
+          100% { transform: scale3d(2.05, 2.05, 1); opacity: 0; }
+        }
+        @keyframes agyCurtainTop {
+          0%, 30% { transform: translate3d(0, 0%, 0); }
+          100% { transform: translate3d(0, -100%, 0); }
+        }
+        @keyframes agyCurtainBot {
+          0%, 30% { transform: translate3d(0, 0%, 0); }
+          100% { transform: translate3d(0, 100%, 0); }
+        }
+        @keyframes agyRippleOut {
+          0% { transform: scale3d(0.25, 0.25, 1); opacity: 0.8; }
+          100% { transform: scale3d(3.2, 3.2, 1); opacity: 0; }
+        }
+        @keyframes agyTypeReveal {
+          0% { transform: translate3d(0, 0, 0); }
+          75%, 100% { transform: translate3d(100%, 0, 0); }
+        }
+        @keyframes agyCursorBlink {
+          0%, 49% { opacity: 1; }
+          50%, 100% { opacity: 0; }
+        }
+        @keyframes agyAuroraWave {
+          0% { transform: translate3d(-24%, 0, 0) skewX(-14deg); opacity: 0.22; }
+          50% { transform: translate3d(14%, 0, 0) skewX(-10deg); opacity: 0.65; }
+          100% { transform: translate3d(36%, 0, 0) skewX(-14deg); opacity: 0.3; }
+        }
+        @keyframes agyVinylSpin {
+          0% { transform: rotate(0deg); }
+          100% { transform: rotate(360deg); }
+        }
+        #agy-boot-overlay {
+          position: fixed;
+          inset: 0;
+          z-index: 2147483000;
+          contain: strict;
+          background: #050a18;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
+          color: #f0f7ff;
+          user-select: none;
+          will-change: opacity;
+          transition: opacity 560ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #agy-boot-overlay.done { opacity: 0; pointer-events: none; }
+        #agy-boot-overlay.done.instant { display: none; transition: none; }
+        #agy-boot-overlay .agy-chill-bg {
+          position: absolute;
+          inset: -8px;
+          background: url("${starfieldUrl}") center 25% / cover no-repeat;
+          will-change: transform, opacity;
+          animation: agyChillZoom ${totalMs + 250}ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          pointer-events: none;
+        }
+        #agy-boot-overlay .agy-iris-bg {
+          position: absolute;
+          inset: -8px;
+          background: url("${starfieldUrl}") center 25% / cover no-repeat;
+          will-change: transform, opacity;
+          animation: agyIrisOpen ${totalMs}ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          pointer-events: none;
+        }
+        #agy-boot-overlay .agy-chill-scrim {
+          position: absolute;
+          inset: 0;
+          background: radial-gradient(circle at 50% 45%, rgba(6, 14, 36, ${isMinimal ? '0.52' : '0.32'}) 0%, rgba(4, 9, 24, 0.88) 100%);
+          pointer-events: none;
+        }
+        #agy-boot-overlay .agy-chill-card {
+          position: relative;
+          z-index: 4;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 12px;
+          text-align: center;
+          will-change: transform, opacity;
+          animation: agyChillRise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        #agy-boot-overlay .agy-chill-icon {
+          width: 44px;
+          height: 44px;
+          opacity: 0.94;
+        }
+        #agy-boot-overlay .agy-chill-title {
+          font-size: 20px;
+          font-weight: 500;
+          letter-spacing: 0.24em;
+          color: #f0f7ff;
+          margin-left: 0.24em;
+        }
+        #agy-boot-overlay .agy-chill-sub {
+          font-size: 12px;
+          letter-spacing: 0.14em;
+          color: rgba(191, 219, 254, 0.76);
+        }
+        #agy-boot-overlay .agy-chill-track {
+          width: 168px;
+          height: 2px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.22);
+          overflow: hidden;
+          margin-top: 6px;
+        }
+        #agy-boot-overlay .agy-chill-fill {
+          height: 100%;
+          width: 100%;
+          border-radius: 999px;
+          background: linear-gradient(90deg, #3b82f6, #93c5fd);
+          transform-origin: left center;
+          will-change: transform;
+          animation: agyChillBar ${totalMs - 200}ms cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
+        }
+        #agy-boot-overlay .agy-iris-ring {
+          position: absolute;
+          width: 128px;
+          height: 128px;
+          border-radius: 50%;
+          border: 1.5px solid rgba(147, 197, 253, 0.65);
+          z-index: 2;
+          pointer-events: none;
+          will-change: transform, opacity;
+          animation: agyIrisRing 2200ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        }
+        #agy-boot-overlay .agy-curtain-pane {
+          position: absolute;
+          left: 0;
+          right: 0;
+          height: 50%;
+          background: #040814;
+          z-index: 3;
+          pointer-events: none;
+          will-change: transform;
+        }
+        #agy-boot-overlay .agy-curtain-top {
+          top: 0;
+          border-bottom: 1px solid rgba(96, 165, 250, 0.3);
+          animation: agyCurtainTop ${totalMs - 300}ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+        }
+        #agy-boot-overlay .agy-curtain-bot {
+          bottom: 0;
+          border-top: 1px solid rgba(96, 165, 250, 0.3);
+          animation: agyCurtainBot ${totalMs - 300}ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+        }
+        #agy-boot-overlay .agy-ripple-ring {
+          position: absolute;
+          width: 110px;
+          height: 110px;
+          border-radius: 50%;
+          border: 1.5px solid rgba(96, 165, 250, 0.55);
+          z-index: 2;
+          pointer-events: none;
+          will-change: transform, opacity;
+          animation: agyRippleOut 2400ms cubic-bezier(0.16, 1, 0.3, 1) infinite;
+        }
+        #agy-boot-overlay .agy-type-line {
+          position: relative;
+          font-family: ui-monospace, 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+          font-size: 16px;
+          letter-spacing: 0.08em;
+          color: #e0f2fe;
+          display: inline-flex;
+          align-items: center;
+          padding: 10px 18px;
+          border-radius: 8px;
+          background: rgba(5, 12, 28, 0.82);
+          border: 1px solid rgba(96, 165, 250, 0.3);
+          overflow: hidden;
+        }
+        #agy-boot-overlay .agy-type-text {
+          position: relative;
+          display: inline-block;
+          white-space: nowrap;
+        }
+        #agy-boot-overlay .agy-type-mask {
+          position: absolute;
+          inset: 0;
+          background: rgba(5, 12, 28, 0.96);
+          will-change: transform;
+          animation: agyTypeReveal ${Math.max(1200, totalMs - 650)}ms steps(21, end) forwards;
+        }
+        #agy-boot-overlay .agy-type-cursor {
+          display: inline-block;
+          width: 8px;
+          height: 17px;
+          margin-left: 4px;
+          background: #60a5fa;
+          will-change: opacity;
+          animation: agyCursorBlink 680ms steps(1, end) infinite;
+        }
+        #agy-boot-overlay .agy-aurora-band {
+          position: absolute;
+          inset: -20%;
+          z-index: 2;
+          pointer-events: none;
+          will-change: transform, opacity;
+          background: linear-gradient(115deg, transparent 22%, rgba(56, 189, 248, 0.24) 40%, rgba(99, 102, 241, 0.28) 54%, rgba(59, 130, 246, 0.18) 66%, transparent 82%);
+          animation: agyAuroraWave ${totalMs + 200}ms ease-in-out forwards;
+        }
+        #agy-boot-overlay .agy-vinyl-disc {
+          width: 84px;
+          height: 84px;
+          border-radius: 50%;
+          background: repeating-radial-gradient(circle at center, #090d1a 0px, #090d1a 4px, #16203a 5px, #090d1a 7px);
+          border: 2px solid rgba(147, 197, 253, 0.35);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          will-change: transform;
+          animation: agyVinylSpin 3.6s linear infinite;
+        }
+        #agy-boot-overlay .agy-vinyl-label {
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #2563eb, #60a5fa);
+          border: 2px solid #0f172a;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        #agy-boot-overlay .agy-vinyl-hole {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #050a18;
+        }
+        #agy-boot-overlay .agy-chill-skip {
+          position: absolute;
+          top: 20px;
+          right: 26px;
+          z-index: 6;
+          background: rgba(8, 16, 38, 0.45);
+          border: 1px solid rgba(148, 163, 184, 0.22);
+          color: rgba(226, 232, 240, 0.72);
+          font-size: 11px;
+          letter-spacing: 0.1em;
+          padding: 4px 10px;
+          border-radius: 999px;
+          cursor: pointer;
+          transition: color 140ms ease, border-color 140ms ease;
+        }
+        #agy-boot-overlay .agy-chill-skip:hover {
+          color: #ffffff;
+          border-color: rgba(96, 165, 250, 0.55);
+        }
+      `;
+      document.head.appendChild(chillStyle);
+
+      let stageMarkup = '';
+      if (bootPreset === 'glass') {
+        stageMarkup = `
+          <div class="agy-iris-bg"></div>
+          <div class="agy-chill-scrim"></div>
+          <div class="agy-iris-ring"></div>
+          <div class="agy-iris-ring" style="animation-delay: 750ms;"></div>
+          <div class="agy-chill-card">
+            <img class="agy-chill-icon" src="${iconColorUrl}" alt="" />
+            <div class="agy-chill-title">ANTIGRAVITY</div>
+            <div class="agy-chill-sub">aperture focus &middot; ready</div>
+          </div>
+        `;
+      } else if (bootPreset === 'curtain') {
+        stageMarkup = `
+          <div class="agy-chill-bg"></div>
+          <div class="agy-chill-scrim"></div>
+          <div class="agy-curtain-pane agy-curtain-top"></div>
+          <div class="agy-curtain-pane agy-curtain-bot"></div>
+          <div class="agy-chill-card">
+            <div class="agy-chill-title" style="letter-spacing: 0.34em;">ANTIGRAVITY</div>
+            <div class="agy-chill-sub">workspace cinema</div>
+          </div>
+        `;
+      } else if (bootPreset === 'ripple') {
+        stageMarkup = `
+          <div class="agy-chill-bg"></div>
+          <div class="agy-chill-scrim"></div>
+          <div class="agy-ripple-ring"></div>
+          <div class="agy-ripple-ring" style="animation-delay: 600ms;"></div>
+          <div class="agy-ripple-ring" style="animation-delay: 1200ms;"></div>
+          <div class="agy-chill-card">
+            <img class="agy-chill-icon" src="${iconColorUrl}" alt="" />
+            <div class="agy-chill-title">ANTIGRAVITY</div>
+            <div class="agy-chill-track"><div class="agy-chill-fill"></div></div>
+          </div>
+        `;
+      } else if (bootPreset === 'typewriter') {
+        stageMarkup = `
+          <div class="agy-chill-bg" style="opacity: 0.36;"></div>
+          <div class="agy-chill-scrim"></div>
+          <div class="agy-chill-card">
+            <div class="agy-type-line"><span class="agy-type-text">&gt; antigravity --ready<span class="agy-type-mask"></span></span><span class="agy-type-cursor"></span></div>
+            <div class="agy-chill-sub" style="font-family: ui-monospace, monospace; font-size: 11px;">loading workspace session...</div>
+          </div>
+        `;
+      } else if (bootPreset === 'aurora') {
+        stageMarkup = `
+          <div class="agy-chill-bg"></div>
+          <div class="agy-aurora-band"></div>
+          <div class="agy-chill-scrim"></div>
+          <div class="agy-chill-card">
+            <img class="agy-chill-icon" src="${iconColorUrl}" alt="" />
+            <div class="agy-chill-title">ANTIGRAVITY</div>
+            <div class="agy-chill-sub">aurora drift &middot; calm session</div>
+            <div class="agy-chill-track"><div class="agy-chill-fill"></div></div>
+          </div>
+        `;
+      } else if (bootPreset === 'vinyl') {
+        stageMarkup = `
+          <div class="agy-chill-bg"></div>
+          <div class="agy-chill-scrim"></div>
+          <div class="agy-chill-card">
+            <div class="agy-vinyl-disc"><div class="agy-vinyl-label"><div class="agy-vinyl-hole"></div></div></div>
+            <div class="agy-chill-title">ANTIGRAVITY</div>
+            <div class="agy-chill-sub">lo-fi session &middot; side A</div>
+            <div class="agy-chill-track"><div class="agy-chill-fill"></div></div>
+          </div>
+        `;
+      } else {
+        stageMarkup = `
+          <div class="agy-chill-bg"></div>
+          <div class="agy-chill-scrim"></div>
+          <div class="agy-chill-card">
+            ${isMinimal ? '' : `<img class="agy-chill-icon" src="${iconColorUrl}" alt="" />`}
+            <div class="agy-chill-title">ANTIGRAVITY</div>
+            ${isMinimal ? '' : `<div class="agy-chill-sub">no rush &middot; take it slow</div>`}
+            <div class="agy-chill-track"><div class="agy-chill-fill"></div></div>
+          </div>
+        `;
+      }
+
+      const overlay = document.createElement('div');
+      overlay.id = 'agy-boot-overlay';
+      overlay.innerHTML = `
+        ${stageMarkup}
+        <button id="agy-boot-skip" class="agy-chill-skip" type="button">SKIP</button>
+      `;
+      document.body.appendChild(overlay);
+      window.__AGY_BOOT_TIMERS__ = [];
+      window.__AGY_BOOT_FINISHED__ = false;
+
+      // Play one random Ryo v3 boot voice clip cleanly, respecting Master Voice Volume
+      try {
+        stopBootAudio();
+        const rawVol = (() => {
+          try {
+            const ls = localStorage.getItem('agy_task_voice_vol_v3');
+            if (ls !== null && ls !== '') return Number(ls);
+          } catch (e) {}
+          return Number(st.taskVoiceVol);
+        })();
+        const bootVol = Math.max(0, Math.min(1, (Number.isFinite(rawVol) ? rawVol : 85) / 100));
+        if (bootVol > 0) {
+          const pick = Math.floor(Math.random() * 4) + 1;
+          const audio = new Audio(voiceUrls[pick]);
+          audio.volume = bootVol;
+          window.__AGY_BOOT_AUDIO__ = audio;
+          audio.play().catch(() => {});
+        }
+      } catch (e) {}
+
+      const finishChill = (instant = false) => {
+        clearBootTimers();
+        window.__AGY_BOOT_FINISHED__ = true;
+        if (instant) {
+          stopBootAudio();
+          teardownBootOverlay();
+          scheduleRevealWhenReady(false);
+          return;
+        }
+        overlay.classList.add('done');
+        scheduleRevealWhenReady(false);
+        window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
+          if (overlay.isConnected) overlay.remove();
+          const stEl = document.getElementById('agy-boot-styles');
+          if (stEl) stEl.remove();
+        }, 600));
+      };
+
+      const skipBtn = overlay.querySelector('#agy-boot-skip');
+      if (skipBtn) skipBtn.addEventListener('click', () => finishChill(true));
+      window.__AGY_BOOT_KEYDOWN__ = (e) => {
+        if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          finishChill(true);
+        }
+      };
+      window.addEventListener('keydown', window.__AGY_BOOT_KEYDOWN__, true);
+      window.__AGY_BOOT_TIMERS__.push(setTimeout(() => finishChill(false), totalMs));
+      window.__AGY_BOOT_PLAYED__ = true;
+      return;
+    }
 
     const bootStyle = document.createElement('style');
     bootStyle.id = 'agy-boot-styles';
@@ -52,9 +502,9 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         inset: -8px;
         z-index: 0;
         background: url("${starfieldUrl}") center center / cover no-repeat;
-        filter: blur(1.2px) brightness(0.62) contrast(1.08);
         opacity: 0;
-        transition: opacity 0.85s ease;
+        will-change: opacity;
+        transition: opacity 0.65s ease;
         pointer-events: none;
       }
       #agy-boot-overlay.hud-mode .agy-boot-starfield { opacity: 0.55; }
@@ -80,14 +530,15 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       @keyframes agyDiagSheen { from { transform: translateX(-85%); } to { transform: translateX(85%); } }
 
       #agy-boot-overlay .agy-hud-scanline {
-        position: absolute; left: 0; right: 0; height: 46px; z-index: 4; pointer-events: none; opacity: 0;
+        position: absolute; top: 0; left: 0; right: 0; height: 46px; z-index: 4; pointer-events: none; opacity: 0;
         background: linear-gradient(180deg, transparent, rgba(255,255,255,0.08), transparent);
+        will-change: transform, opacity;
       }
       #agy-boot-overlay .agy-hud-scanline.sweep { animation: agyHudScan 0.85s ease-out forwards; }
       @keyframes agyHudScan {
-        0% { top: 8%; opacity: 0; }
+        0% { transform: translate3d(0, 8vh, 0); opacity: 0; }
         25% { opacity: 1; }
-        100% { top: 92%; opacity: 0; }
+        100% { transform: translate3d(0, 92vh, 0); opacity: 0; }
       }
 
       #agy-flash-curtain {
@@ -416,8 +867,17 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
       const src = voiceUrls[slotNum];
       if (!src) return;
       try {
+        const rawVol = (() => {
+          try {
+            const ls = localStorage.getItem('agy_task_voice_vol_v3');
+            if (ls !== null && ls !== '') return Number(ls);
+          } catch (e) {}
+          return Number(st.taskVoiceVol);
+        })();
+        const bootVol = Math.max(0, Math.min(1, (Number.isFinite(rawVol) ? rawVol : 85) / 100));
+        if (bootVol <= 0) return;
         const audio = new Audio(src);
-        audio.volume = 0.92;
+        audio.volume = bootVol;
         window.__AGY_BOOT_AUDIO__ = audio;
         audio.play().catch(() => {});
       } catch (e) {}
@@ -487,13 +947,13 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
         }
       }
       const meta = [
-        ['[ 00 / 06 ] INITIALIZING', 'LOADING KERNEL...', 10],
-        ['[ 01 / 06 ] AUTHORIZATION', 'AWAITING OPERATOR CONSENT', 24],
-        ['[ 02 / 06 ] IDENTITY CHECK', 'UID 0042 / LEVEL ∞ READY', 42],
-        ['[ 03 / 06 ] ACCESS VECTOR', 'SYNCHRONIZING NEURAL CORE', 58],
-        ['[ 04 / 06 ] PERMISSION STREAM', 'STREAMING CLEARANCE KEYS', 74],
-        ['[ 05 / 06 ] VERIFY', 'PERMISSION AUTHORIZED', 90],
-        ['[ 06 / 06 ] WELCOME', 'SENSEI SESSION ACTIVE', 100]
+        ['[ 00 / 04 ] INITIALIZING', 'LOADING KERNEL...', 12],
+        ['[ 01 / 04 ] AUTHORIZATION', 'AWAITING OPERATOR CONSENT', 24],
+        ['[ 02 / 04 ] IDENTITY CHECK', 'UID 0042 / LEVEL ∞ READY', 42],
+        ['[ 01 / 04 ] ACCESS VECTOR', 'SYNCHRONIZING NEURAL CORE', 35],
+        ['[ 02 / 04 ] PERMISSION STREAM', 'STREAMING CLEARANCE KEYS', 60],
+        ['[ 03 / 04 ] VERIFY', 'PERMISSION AUTHORIZED', 85],
+        ['[ 04 / 04 ] WELCOME', 'SENSEI SESSION ACTIVE', 100]
       ];
       stepLabel.textContent = meta[idx][0];
       statusBottom.textContent = meta[idx][1];
@@ -598,8 +1058,8 @@ window.__AGY_LAZY_BOOT__ = function(ctx, forceReplay = false) {
 
     window.__AGY_BOOT_TIMERS__.push(setTimeout(() => {
       overlay.classList.add('hud-mode');
-      showStage(1, true);
       triggerScanline();
+      runAutoSequenceAfterConfirm();
     }, 2600));
 
     document.getElementById('agy-btn-grant').addEventListener('click', (e) => {

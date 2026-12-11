@@ -19,3 +19,13 @@ __pycache__/
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Local rollback backups & unused voice experiments
+backups/
+themes/assets/starfield-boot-bg.orig.jpg
+themes/assets/ryo_ornament.svg
+themes/assets/voice/backup_original/
+themes/assets/voice/ryo/
+themes/assets/voice/ryo_custom/
+themes/assets/voice/ryo_v2_en/
+themes/assets/voice/ryo_v2_ja/
