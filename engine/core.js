@@ -76,6 +76,7 @@
   const STORAGE_PRISM_CORNER = 'agy_prism_corner_v1';
   const STORAGE_PRISM_MASCOT = 'agy_prism_mascot_v1';
   const STORAGE_PRISM_MASCOT_TYPE = 'agy_prism_mascot_type_v1';
+  const STORAGE_PRISM_MASCOT_OFFSET = 'agy_prism_mascot_offset_v1';
   const STORAGE_PRISM_VIAL = 'agy_prism_vial_v1';
   const STORAGE_PRISM_TRANSLATE = 'agy_prism_translate_v1';
   const STORAGE_BOOT_STYLE = 'agy_boot_style_v1';
@@ -560,6 +561,10 @@
     const validMascotIds = getAllMascots().map((m) => m.id).concat(['off']);
     const isPackId = typeof rawMascotType === 'string' && Boolean(resolvePackMascotFile(rawMascotType));
     const prismMascotType = (isPackId || rawMascotType === 'off') ? rawMascotType : 'pack_bocchi-the-rock__ryo-yamada';
+    const rawMascotOffset = localStorage.getItem(STORAGE_PRISM_MASCOT_OFFSET) ?? init.prismMascotOffset;
+    const prismMascotOffset = rawMascotOffset !== undefined && rawMascotOffset !== null && rawMascotOffset !== ''
+      ? Math.max(24, Math.min(1200, parseInt(rawMascotOffset, 10) || 56))
+      : 56;
     const prismContextVial = localStorage.getItem(STORAGE_PRISM_VIAL) !== null
       ? localStorage.getItem(STORAGE_PRISM_VIAL) !== 'false'
       : (init.prismContextVial !== undefined ? init.prismContextVial : true);
@@ -580,7 +585,7 @@
       taskVoices, taskVoiceEnabled, taskVoiceVol, customGreetings,
       userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius,
       bootIntro, sketchReveal, tawaGreeting,
-      prismSmoothCaret, prismClickRipple, prismInkStream, prismCodeFold, prismMascot, prismMascotType, prismContextVial,
+      prismSmoothCaret, prismClickRipple, prismInkStream, prismCodeFold, prismMascot, prismMascotType, prismMascotOffset, prismContextVial,
       prismThoughtTranslator, prismCornerStyle,
       bootStyle, bootVoiceLang, customBootBg
     };
@@ -683,9 +688,24 @@
       window.__AGY_SAVE_TIMER__ = 0;
     }
     const flush = () => {
+      let json = '';
+      try { json = JSON.stringify(st); } catch (e) { return; }
       if (window.agySaveThemeConfig) {
         try {
-          window.agySaveThemeConfig(JSON.stringify(st));
+          window.agySaveThemeConfig(json);
+        } catch (e) {}
+      }
+      const mediaBase = (typeof window !== 'undefined' && window.__AGY_MEDIA_BASE_URL__)
+        ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+        : 'http://127.0.0.1:47821';
+      if (mediaBase && typeof fetch === 'function') {
+        try {
+          fetch(`${mediaBase}/save_config`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: json,
+            keepalive: true
+          }).catch(() => {});
         } catch (e) {}
       }
     };
@@ -1303,6 +1323,9 @@
       }
       if (overrides.prismMascotType !== undefined) {
         localStorage.setItem(STORAGE_PRISM_MASCOT_TYPE, String(st.prismMascotType));
+      }
+      if (overrides.prismMascotOffset !== undefined) {
+        localStorage.setItem(STORAGE_PRISM_MASCOT_OFFSET, String(st.prismMascotOffset));
       }
       if (overrides.prismContextVial !== undefined) {
         localStorage.setItem(STORAGE_PRISM_VIAL, String(st.prismContextVial));
@@ -2726,7 +2749,7 @@
       }
       document.body.appendChild(mascot);
 
-      let offsetFromRight = 56;
+      let offsetFromRight = Number.isFinite(Number(st.prismMascotOffset)) ? Number(st.prismMascotOffset) : 56;
       let dragging = false;
       let dragStartX = 0;
       let dragStartOffset = 56;
@@ -2915,6 +2938,12 @@
           mascot.classList.add('happy');
           spawnMascotFx('♥');
           setTimeout(() => mascot.classList.remove('happy'), 500);
+        } else {
+          const savedOff = Math.max(24, Math.min(1200, Math.round(offsetFromRight)));
+          try { localStorage.setItem(STORAGE_PRISM_MASCOT_OFFSET, String(savedOff)); } catch (err) {}
+          const curSt = { ...getState(), prismMascotOffset: savedOff };
+          window.__AGY_STATE_CACHE__ = curSt;
+          persistThemeConfig(curSt, false);
         }
         e.stopPropagation();
       }, { signal: ac.signal });

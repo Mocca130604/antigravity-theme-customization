@@ -1021,6 +1021,33 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
         );
     }
 
+    if method == "POST" && pathname == "/save_config" {
+        let mut reader = BodyReader {
+            stream: &mut stream,
+            leftover,
+            pos: 0,
+        };
+        let body = match read_small_body(&mut reader, content_length, is_chunked, 1024 * 1024) {
+            Ok(b) => b,
+            Err(msg) => return send_text(&mut stream, "400 Bad Request", msg),
+        };
+        match serde_json::from_slice::<Value>(&body) {
+            Ok(Value::Object(incoming)) => {
+                match crate::config::save_config_merge(&paths.config_json, &incoming) {
+                    Ok(_) => return send_json(&mut stream, "200 OK", &json!({ "ok": true })),
+                    Err(e) => {
+                        return send_json(
+                            &mut stream,
+                            "500 Internal Server Error",
+                            &json!({ "ok": false, "error": e.to_string() }),
+                        )
+                    }
+                }
+            }
+            _ => return send_text(&mut stream, "400 Bad Request", "Expected JSON object"),
+        }
+    }
+
     if method == "GET" || method == "HEAD" {
         let head_only = method == "HEAD";
         let resolved = if let Some(rel) = pathname.strip_prefix("/assets/") {
