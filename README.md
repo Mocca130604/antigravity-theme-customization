@@ -1,158 +1,158 @@
-# Antigravity Theme Customization (Ryo & Fern Edition — Pure Rust Fork)
+# Antigravity Theme Customization — Pure Rust Edition
 
-A prebuilt dynamic wallpaper, Boot Animation Studio, 1,000+ Pixel Companions, lightweight Prism UI effects, and frosted-glass UI customizer for **Antigravity** that works **without modifying core application files (`app.asar`)**. Built on the **Pure-Rust Tawa Edition** (`agy-theme.exe` and `agy-theme-daemon.exe`) featuring ultra-low idle RAM usage, zero live blur, zero `:has()`, and lazy HTTP resource loading.
+A lightweight, high-craft **dynamic wallpaper, Boot Animation Studio, 1,000 Pixel Companions, Pure-Rust Prism Effects, and Frosted-Glass UI Customizer** for **Antigravity 2.0** — works cleanly via CDP **without modifying core application files (`app.asar`)**.
+
+Built on two native Rust binaries (`agy-theme.exe` & `agy-theme-daemon.exe`) with **~2 MB idle RAM**, **0 global `:has()`**, **0 live `backdrop-filter: blur`**, and **Lazy HTTP** resource loading.
 
 ![Antigravity Custom Theme Preview](docs/demo.webp)
 
-> **Upstream Credits & License (MIT):**
-> - Forked from [tarsisius-nanda/antigravity-custom-theme-mod](https://github.com/tarsisius-nanda/antigravity-custom-theme-mod) (Tawa Rust Edition — English Fork, MIT License)
-> - Adapted from [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod) (MIT License)
-> - Originally based on [giakiet22102006/antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT License)
-> - Lightweight Prism UI & Pixel Companion concepts inspired by [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) (re-implemented natively in Pure Rust + zero-blur CSS)
->
-> **Enhancements in this fork (`Mocca130604/antigravity-theme-customization`):**
-> - **New Built-in Theme Presets:**
->   - **Ryo Yamada** — Clean monochrome cobalt-blue live MP4 wallpaper (`ryo-yamada-bg.mp4`), dark calm composer frame, and clean flat borders.
->   - **Fern** (*Frieren: Beyond Journey's End*) — Custom 16:9 dark midnight-violet artwork (`fern-bg.jpg`) with soft amethyst accents.
-> - **Native Settings-Style 2-Column Custom Theme Studio:** Redesigned modal matching Antigravity's native Settings UI with left navigation sidebar (`Appearance`, `Boot Screen`, `Pixel Companion`, `Prism Effects`, `Voice & Greetings`, `Chat & Avatars`), toggle switches (`.agy-sw`), and `Alt + Shift + T` shortcut.
-> - **9 GPU-Optimized Boot Animation Presets:** `Chill`, `Minimal`, `Cyber HUD`, `Frosted Iris`, `Cinema Curtain`, `Cobalt Ripple`, `Terminal Type`, `Aurora Drift`, and `Lo-Fi Vinyl` — each with live miniature previews, custom Boot BG upload, and zero-lag GPU compositing (`transform`/`opacity` only, `contain: strict`, auto DOM cleanup).
-> - **1,000 Pixel Companions Across 81 Folders:** Organized into 75 anime series folders + 6 collections (`AI Models`, `Hoyoverse`, `Anime All-Stars`, `Games`, `Animals & Creatures`, `Dev Mascots`) served lazily via Rust Media Server (`themes/assets/companions/manifest.json`) with folder browser, search, pagination, sleep/typing animations, and **Auto-Climb** onto stacked composer banners (*Queued Messages*, *Error/Retry*).
-> - **Pure-Rust Prism Backend (`src/prism.rs`):** Native Rust endpoints for **512K Context Vial** telemetry (`/prism/telemetry`) and **Thought Translator** (`/prism/translate` with chunking + Rust LRU cache), plus toggleable `Smooth Caret`, `Click Ripple`, `Ink Stream`, `Code Fold`, and `Corner Radius` styles.
-> - **Ryo Yamada JP / EN / Mix Voices + Unified Live Volume:** Studio-quality Japanese & English boot and task-completion voice packs with real-time Master Voice Volume control.
-> - **Full Native Antigravity 2.0 Overlay Theming:** Styles native `.settings-modal-container`, `.agy-overlay`, `[data-hover-card-popup]` (timeline minimap cards), model picker, context menus, and toasts, plus resilient `Ctrl + R` sidebar button hydration guard.
+---
+
+## Credits & Upstream Attribution (MIT License)
+
+This repository is a customized fork built upon the amazing work of previous authors:
+
+- **Direct Upstream:** [tarsisius-nanda/antigravity-custom-theme-mod](https://github.com/tarsisius-nanda/antigravity-custom-theme-mod) — *Tawa Rust Edition (English Fork, Instant ON/OFF toggle, Antigravity v44+ compatibility)* (MIT License)
+- **Original Rust / Tawa Engine:** [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod) (MIT License)
+- **Original Concept & Skill:** [giakiet22102006/antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT License)
+- **Prism UI & Pixel Companion Inspiration:** [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) — *Concepts for 512K Context Vial, Thought Translator, Smooth Caret, Click Ripple, Ink Stream, Code Fold, and Pixel Companion, re-implemented natively in Pure Rust + zero-blur CSS.*
 
 ---
 
-## Architecture Overview
+## What's New in This Fork (`Mocca130604/antigravity-theme-customization`)
 
-The system operates with two decoupled layers to remain resilient across Antigravity updates:
+### 1. Built-in Theme Presets (6 Presets)
+- **Ryo Yamada** *(Live MP4)* — Clean monochrome cobalt-blue live video theme (`ryo-yamada-bg.mp4`), dark calm composer frame, crisp flat borders, and zero chat-bubble clutter.
+- **Fern** *(Frieren: Beyond Journey's End)* — Custom 16:9 dark midnight-violet artwork (`fern-bg.jpg`) with soft amethyst accents.
+- **Gemini-chan Live** *(Live MP4)*, **Furina Live** *(Live MP4)*, **WLOP Cosmic**, and **Midnight Obsidian** *(Zero-Image Ultra-Light)*.
 
-1. **Rust Background Daemon & Local HTTP Media Server (`src/daemon.rs`, `src/media.rs`, `agy-theme-daemon.exe`):**
-   - Compiled with `windows_subsystem = "windows"` on Windows so it runs silently with zero console windows and requires **no Node.js, Python, or `wscript.exe`** at runtime.
-   - Automatically detects Antigravity's `DevToolsActivePort`, attaches only to valid UI pages (`https://127.0.0.1:*`, `workbench`, `launchpad`), and ignores local dev servers (`http://127.0.0.1:*`).
-   - Enables `Page.setBypassCSP({ enabled: true })`, omits `Runtime.enable` to minimize V8 heap retention, and cleans up old `Page.removeScriptToEvaluateOnNewDocument` hooks before reloading.
-   - Runs a pure-Rust HTTP Media Server (`std::net::TcpListener`) on `127.0.0.1:47821` (configurable via `AGY_MEDIA_PORT`) serving `/assets/*` and `/user_media/*` in 64 KiB streams with `Range 206` video seeking, `/user_media_list`, `POST /upload` (64 KiB streaming MD5 deduplication), and `POST /delete_media`.
-   - Watches `dist/theme_payload.js` by `(modified, len)` for instant hot-reload and persists settings atomically to `theme_config.json` via `Runtime.addBinding` (`agySaveThemeConfig`), syncing across open windows.
+### 2. Native Settings-Style 2-Column Custom Theme Studio
+- Redesigned frameless 2-column modal matching Antigravity's native Settings UI.
+- Left sidebar navigation (`Appearance`, `Boot Screen`, `Pixel Companion`, `Prism Effects`, `Voice & Greetings`, `Chat & Avatars`), bottom **Custom Theme** master ON/OFF switch, **Export / Import JSON**, and **Reset Defaults**.
+- Open anytime via the **Custom theme** sidebar button or keyboard shortcut **`Alt + Shift + T`**.
+- Resilient **`Ctrl + R`** hydration guard so the sidebar button never disappears after reload.
 
-2. **Runtime Theme Engine (`engine/core.js`, `engine/studio.js`, `engine/boot.js`, `engine/reveal.js`) & Lazy HTTP Builder (`src/builder.rs`):**
-   - `agy-theme.exe build` compiles `themes/themes.json` + `engine/core.js` into a compact `dist/theme_payload.js` while keeping wallpapers, MP4 videos, starfield images, Mali WOFF2 fonts, and voice files served lazily over local HTTP.
-   - Maintains **0 global `:has()`** selectors and **0 global live `backdrop-filter: blur(...)`** rules, using `ResizeObserver`, LRU-managed `blob:` URLs, automatic `<video>` pause on `document.hidden`, and offscreen canvas pre-baked glass blur (`syncPrebakedGlass`).
+### 3. 9 GPU-Optimized Boot Animation Presets
+All presets use **GPU compositor-only** animations (`transform` & `opacity`, `contain: strict`, auto DOM/style teardown after fade-out — zero full-screen blur lag):
+1. **Chill** — Slow-zoom artwork (`~3.7s`)
+2. **Minimal** — Fast clean fade (`~1.9s`)
+3. **Cyber HUD** — Telemetry scanline HUD (auto-progress, no manual click gates)
+4. **Frosted Iris** — Circular aperture bloom (`~2.8s`)
+5. **Cinema Curtain** — Split letterbox reveal (`~2.6s`)
+6. **Cobalt Ripple** — Concentric sonar rings (`~2.9s`)
+7. **Terminal Type** — Minimalist CLI prompt (`> antigravity --ready_`, `~2.7s`)
+8. **Aurora Drift** — Soft glowing light wave (`~3.2s`)
+9. **Lo-Fi Vinyl** — Spinning record deck (`~3.4s`)
 
----
+Includes **live animated miniature previews** in Studio, **Custom Boot Background Upload**, and **Boot Voice Language (`JP` / `EN` / `Mix`)**.
 
-## Key Features
+### 4. 1,000 Pixel Companions Across 81 Folders
+- **75 Anime Series Folders** (750 companions: *Bocchi the Rock!* with hand-polished sprites, *Frieren*, *Attack on Titan*, *Demon Slayer*, *Jujutsu Kaisen*, *One Piece*, *Naruto*, *Spy x Family*, *Studio Ghibli*, *Re:Zero*, *Steins;Gate*, and more) + **6 Collections** (`AI Models`, `Hoyoverse`, `Anime All-Stars`, `Games`, `Animals & Creatures`, `Dev Mascots`).
+- **Zero-Lag Lazy Architecture:** Stored as static SVGs in `themes/assets/companions/` + `manifest.json` served by the Rust Media Server — loaded **per-folder** with pagination (`36/page`), cross-folder search, and `<img loading="lazy">`.
+- **Interactive & Smart Positioning:** Sleeps when idle (`zZz` + closed eyes), bounces while typing, draggable, click-to-pet, jumps out from behind the composer after boot/reveal, and **Auto-Climbs** smoothly onto stacked banners (*Queued Messages*, *Error / Retry*) so it never blocks action buttons.
 
-- **Instant ON / OFF Toggle:** Switch between your custom theme and the stock Antigravity UI anytime from the sidebar `ON`/`OFF` pill or the Studio header switch without losing your saved configuration.
-- **Separate Static Image & Live Video Modes:** Manage uploaded static images and video backgrounds separately with previews and one-click library deletion.
-- **Built-in Presets:** Includes `Gemini-chan Live` (`themes/assets/wallpapergeminichan.mp4`), `Furina Live` (`themes/assets/furina-bg.mp4`), `WLOP Cosmic`, and `Midnight Obsidian`.
-- **Sketch → Bloom Reveal:** Extracts contours directly from the active video frame or wallpaper with multi-channel edge detection and smooth curve rendering.
-- **Boot HUD Sequence:** Starfield startup sequence with optional Arisu-Tawa voice clips, toggleable or replayable anytime from Custom Theme Studio.
-- **Custom Greetings:** Display custom rotating greetings on empty conversation screens with bundled offline Mali fonts.
-- **Task Completion Voice:** Supports multiple audio files (`.mp3`, `.wav`, `.ogg`, `.m4a`, `.aac`, `.flac`), playing a random clip when an agent task completes and disposing the audio object immediately afterward.
-- **Chat & Avatar Customization:** Customize the composer frame, user chat bubbles, User/Agent avatars (auto-compressed to WebP), background dimming, and frosted glass blur intensity.
+### 5. Lightweight Prism Effects (Pure Rust Backend — `src/prism.rs`)
+Every effect can be toggled **ON / OFF** independently in **Prism Effects**:
+- **512K Context Vial** — Native Rust telemetry endpoint (`GET /prism/telemetry`) showing live token usage vial.
+- **Thought Translator** — Native Rust translation endpoint (`POST /prism/translate`) with chunking & LRU cache to translate agent reasoning blocks on click.
+- **Smooth Caret**, **Click Ripple**, **Ink Stream**, **Code Fold** (collapsible long code blocks), and **Corner Radius Style** (`Sharp` / `Balanced` / `Round`).
+
+### 6. Ryo Yamada JP / EN Voices & Unified Live Volume
+- Bundled studio-quality Japanese (`ryo_v3_studio`) and English (`ryo_v3_studio_en`) clips for both **Boot Intro** and **Task Complete** notifications (follows `JP` / `EN` / `Mix` setting).
+- **Real-Time Master Voice Volume** slider controls both Boot Voice and Task Complete Voice (`0%` = clean mute), plus support for uploading custom `.mp3`/`.wav`/`.ogg`/`.m4a` clips and **Custom Empty Greetings**.
+
+### 7. Full Native Antigravity 2.0 Overlay Theming
+- Styles native Settings dialogs (`.settings-modal-container`), timeline/minimap hover cards (`[data-hover-card-popup]`), popovers (`.agy-overlay`), model picker, context menus, and toasts to seamlessly match your active theme.
 
 ---
 
 ## Requirements
 
-- **Antigravity** running with a CDP debugging port (`DevToolsActivePort`; `install` automatically patches `--remote-debugging-port=0` onto Antigravity shortcuts if missing).
-- **Runtime (Windows / macOS / Linux):** Only the compiled release binaries (`agy-theme.exe` + `agy-theme-daemon.exe`) — **no Node.js or Python required at runtime**.
-- **Building from source:** Rust toolchain (`cargo` / `rustc`).
+- **Antigravity** running with CDP enabled (`install` automatically adds `--remote-debugging-port=0` to Antigravity shortcuts on Windows).
+- **Building from source:** Rust toolchain (`cargo` & `rustc` — install via [rustup.rs](https://rustup.rs)).
+- **Runtime:** Pure compiled binaries (`agy-theme.exe` & `agy-theme-daemon.exe`) — **no Node.js or Python needed at runtime**.
 
 ---
 
-## Installation & Usage
+## Installation
 
-### One-Prompt AI Install (Inside Antigravity)
+### Option 1: One-Prompt AI Install (Inside Antigravity)
 
-Paste this prompt into Antigravity so your agent sets everything up automatically:
+Paste this prompt directly into Antigravity so your AI agent installs everything automatically:
 
 ```text
-Clone https://github.com/tarsisius-nanda/antigravity-custom-theme-mod, read README.md and SKILL.md, and install this custom theme for Antigravity. On Windows x64, if cargo is not installed, download the prebuilt binaries from the latest GitHub Release into target\release\ and run install.
+Clone https://github.com/Mocca130604/antigravity-theme-customization.git, read README.md and SKILL.md, build the release Rust binaries with cargo build --release, and run install for Antigravity.
 ```
 
-### Option A: Windows Prebuilt Binaries (No Rust Needed)
+### Option 2: Manual Install (Windows PowerShell)
 
-1. Clone the repository and download the latest Windows x64 release binaries into `target\release\`:
+1. **Clone the repository:**
 
 ```powershell
-git clone https://github.com/tarsisius-nanda/antigravity-custom-theme-mod.git
-cd antigravity-custom-theme-mod
-New-Item -ItemType Directory -Force -Path ".\target\release" | Out-Null
-Invoke-WebRequest -Uri "https://github.com/tarsisius-nanda/antigravity-custom-theme-mod/releases/latest/download/agy-theme.exe" -OutFile ".\target\release\agy-theme.exe" -UseBasicParsing
-Invoke-WebRequest -Uri "https://github.com/tarsisius-nanda/antigravity-custom-theme-mod/releases/latest/download/agy-theme-daemon.exe" -OutFile ".\target\release\agy-theme-daemon.exe" -UseBasicParsing
-.\target\release\agy-theme.exe install
+git clone https://github.com/Mocca130604/antigravity-theme-customization.git
+cd antigravity-theme-customization
 ```
 
-2. **Quit Antigravity completely** (right-click the System Tray icon → **Quit**) and reopen it from your Desktop or Start Menu so `--remote-debugging-port=0` takes effect.
-
-### Option B: Build from Source (Windows / macOS / Linux)
-
-#### Quickest Launcher on Windows
-
-Run **`agy-theme.bat`** from the repository root (or from PowerShell):
-
-```powershell
-.\agy-theme.bat install
-```
-
-If release binaries are not yet built in `target/release/`, `agy-theme.bat` automatically runs `cargo build --release` on first run (on Windows without Visual Studio C++ Build Tools, install Rust with `rustup-init -y --default-toolchain stable-x86_64-pc-windows-gnu`).
-
-#### Manual Build & CLI Setup
-
-1. **Build Release Binaries:**
+2. **Build the Pure-Rust release binaries:**
 
 ```powershell
 cargo build --release
 ```
 
-2. **Build `dist/theme_payload.js` (Lazy HTTP):**
+*(Or simply run `.\agy-theme.bat install` on Windows to auto-build and install in one step.)*
+
+3. **Build the theme payload & install auto-start daemon:**
 
 ```powershell
 .\target\release\agy-theme.exe build
+.\target\release\agy-theme.exe install
 ```
 
-3. **Install Auto-Start & Launch Background Daemon:**
+This patches `--remote-debugging-port=0` onto your Antigravity shortcuts (if missing), registers the silent Windows Scheduled Task `AntigravityCustomTheme`, and launches `agy-theme-daemon.exe`.
 
-- **Windows (PowerShell):**
+4. **Restart Antigravity completely:**
+   - Right-click the Antigravity icon in the **System Tray** → **Quit**.
+   - Reopen Antigravity from your Desktop or Start Menu.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File ".\scripts\install-win.ps1"
-```
-
-This runs `agy-theme.exe install`: patches `--remote-debugging-port=0` onto Antigravity `.lnk` shortcuts if missing, registers the Windows Scheduled Task `AntigravityCustomTheme` (falling back to a Startup shortcut if Task Scheduler is unavailable), and starts `agy-theme-daemon.exe`.
-
-> **Note:** After the first install, completely quit Antigravity (System Tray → Quit) and reopen it from your Desktop or Start Menu so `--remote-debugging-port=0` takes effect.
-
-- **macOS / Linux (Bash):**
-
-```bash
-bash scripts/install-unix.sh
-```
-
-Supports `install` (LaunchAgent on macOS / `systemd --user` on Linux), `--foreground`, `stop`, `status`, and `uninstall`.
-
-4. **Check Daemon Status, RAM Usage & Live CDP:**
+5. **Verify everything is running cleanly:**
 
 ```powershell
 .\target\release\agy-theme.exe status
 .\target\release\agy-theme.exe verify
-.\target\release\agy-theme.exe themes
 ```
 
-A healthy `verify` run outputs `PASS` with `themeActive: true`, `hasSelectorCount: 0`, `hasLiveBlurRule: false`, `settingsTriggerPresent: true`, and `composerPresent: true`. Click **Custom theme** in the left sidebar to open Custom Theme Studio, or click the **`ON` / `OFF`** pill on that row to toggle back to the default UI anytime.
+A healthy `verify` run prints **`PASS`** with `themeActive: true`, `settingsTriggerPresent: true`, `hasLiveBlurRule: false`, and `hasSelectorCount: 0`.
+
+### Option 3: macOS / Linux (Bash)
+
+```bash
+git clone https://github.com/Mocca130604/antigravity-theme-customization.git
+cd antigravity-theme-customization
+cargo build --release
+./target/release/agy-theme build
+bash scripts/install-unix.sh
+```
 
 ---
 
-## Uninstall
+## Useful CLI Commands
 
-To stop the background daemon, remove auto-start entries (Scheduled Task / LaunchAgent / systemd service), and restore the default UI on open Antigravity windows:
+| Command | Description |
+| :--- | :--- |
+| `.\target\release\agy-theme.exe build` | Recompile `themes/themes.json` + `engine/*.js` into `dist/` (hot-reloads open Antigravity windows automatically) |
+| `.\target\release\agy-theme.exe status` | Check daemon PID, RAM usage, media port, and attached CDP pages |
+| `.\target\release\agy-theme.exe verify` | Verify live theme health (0 live blur, 0 `:has()`, sidebar button present) |
+| `.\target\release\agy-theme.exe themes` | List all compiled theme presets |
+| `.\target\release\agy-theme.exe stop` | Stop the background daemon |
+| `.\target\release\agy-theme.exe uninstall` | Stop daemon, remove auto-start entries, and restore default Antigravity UI |
 
-```powershell
-.\target\release\agy-theme.exe uninstall
-```
+---
 
-*(On Windows, if you also want to remove `--remote-debugging-port=0` from your `Antigravity.lnk` shortcuts, clear it manually from the shortcut Properties.)*
+## Keyboard Shortcuts
+
+- **`Alt + Shift + T`** — Open **Custom Theme Studio** anytime
+- **`Esc`** — Close Custom Theme Studio / skip Boot Intro
+- **`Space` / `Enter`** — Skip Boot Intro
 
 ---
 
@@ -164,35 +164,41 @@ To stop the background daemon, remove auto-start entries (Scheduled Task / Launc
 │   ├── lib.rs                 # Core library & UTC timestamp helper
 │   ├── main.rs                # agy-theme CLI (build, daemon, start, stop, status, install, uninstall, verify, themes)
 │   ├── bin/daemon.rs          # Windowless background binary agy-theme-daemon
-│   ├── builder.rs             # Lazy HTTP payload compiler (themes.json + core.js -> dist/theme_payload.js)
-│   ├── media.rs               # Pure-Rust HTTP Media Server (Range 206, 64 KiB streaming MD5 upload, delete_media)
-│   ├── daemon.rs              # CDP session manager, file watcher (mtime, size), delta sync
-│   ├── cdp.rs                 # HTTP /json, Antigravity target filter, evaluate_once, verify_live
+│   ├── builder.rs             # Lazy HTTP payload compiler (themes.json + engine/*.js -> dist/)
+│   ├── media.rs               # Pure-Rust HTTP Media Server (Range 206, MD5 upload, static assets, Prism routes)
+│   ├── prism.rs               # Pure-Rust Prism backend (/prism/telemetry, /prism/translate, /prism/file)
+│   ├── daemon.rs              # CDP session manager, file watcher, hot-reload & config sync
+│   ├── cdp.rs                 # CDP target discovery & live verifier
 │   ├── ws.rs                  # Pure-Rust RFC 6455 WebSocket client
-│   ├── config.rs              # Atomic theme_config.json read/merge & daemon.log rotation
-│   ├── installer.rs           # Task Scheduler / shortcut CDP flag / LaunchAgent / systemd setup
+│   ├── config.rs              # Atomic theme_config.json read/merge & log rotation
+│   ├── installer.rs           # Windows Task Scheduler / shortcut CDP flag / LaunchAgent / systemd setup
 │   ├── md5.rs                 # Streaming RFC 1321 MD5
 │   ├── paths.rs               # Root, DevToolsActivePort & sibling binary discovery
-│   └── sys.rs                 # Win32 / Unix PID, memory stats, working-set trim, detached spawn
-├── tests/
-│   └── integration_tests.rs   # CLI, Lazy HTTP builder, HTTP Range/upload/delete, CDP, config/MD5 integration tests
+│   └── sys.rs                 # Win32 / Unix PID, memory stats, detached spawn
 ├── engine/
-│   ├── core.js                # Runtime theme engine, ON/OFF toggle, CSS & metrics
-│   ├── studio.js              # Custom Theme Studio modal UI
-│   ├── boot.js                # Starfield Boot HUD sequence
+│   ├── core.js                # Runtime theme engine, Prism effects, Companion Auto-Climb, Task Voices
+│   ├── studio.js              # Native 2-column Custom Theme Studio UI & Folder Companion Browser
+│   ├── boot.js                # 9 GPU-optimized Boot Animation Presets & voice player
 │   └── reveal.js              # Sketch -> Bloom canvas reveal
+├── themes/
+│   ├── themes.json            # 6 built-in theme presets (Ryo Yamada, Fern, Gemini-chan, Furina, WLOP, Midnight)
+│   ├── assets/
+│   │   ├── companions/        # 1,000 pixel companions across 81 folders + manifest.json
+│   │   ├── voice/             # Ryo Yamada v3 Studio JP & EN boot/task voice packs
+│   │   ├── ryo-yamada-bg.mp4  # Ryo Yamada live video wallpaper + poster
+│   │   └── fern-bg.jpg        # Fern dark midnight-violet 16:9 wallpaper
+│   └── user_media/            # User-uploaded custom media (gitignored)
 ├── scripts/
 │   ├── install-win.ps1        # Windows installer wrapper
 │   └── install-unix.sh        # macOS / Linux installer wrapper
-├── themes/
-│   ├── themes.json            # 4 built-in theme presets
-│   ├── assets/                # Videos, posters, Mali WOFF2 fonts, and default voice assets
-│   └── user_media/            # User-uploaded media
-├── docs/
-│   └── demo.webp              # Preview animation
-├── references/
-│   └── theme-schema.md        # themes.json schema reference
-├── agy-theme.bat              # Interactive Windows CLI launcher
-├── Cargo.toml                 # Crate definition & release profile
-├── SKILL.md                   # Skill specification
+├── agy-theme.bat              # Quick Windows CLI launcher
+├── Cargo.toml                 # Rust crate configuration
+├── SKILL.md                   # AI Agent installation skill & performance constraints
 └── LICENSE                    # MIT License
+```
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE). All upstream credits belong to their respective authors listed above.
