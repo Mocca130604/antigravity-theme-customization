@@ -16,6 +16,7 @@ This repository is a customized fork built upon the amazing work of previous aut
 - **Original Rust / Tawa Engine:** [furinamikuvn/antigravity-custom-theme-mod](https://github.com/furinamikuvn/antigravity-custom-theme-mod) (MIT License)
 - **Original Concept & Skill:** [giakiet22102006/antigravity-custom-theme-skill](https://github.com/giakiet22102006/antigravity-custom-theme-skill) (MIT License)
 - **Prism UI & Pixel Companion Inspiration:** [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) — *Concepts for 512K Context Vial, Thought Translator, Smooth Caret, Click Ripple, Ink Stream, Code Fold, and Pixel Companion, re-implemented natively in Pure Rust + zero-blur CSS.*
+- **Live ASCII Backdrop, Generative Scenes, Chat Layout & `/theme` Command Inspiration:** [erlttt0/antigravity-ascii-wallpapers](https://github.com/erlttt0/antigravity-ascii-wallpapers) *(with contributions from [NoelDeinhammer](https://github.com/NoelDeinhammer))* — *MIT License. Ported cleanly into the Pure-Rust CDP architecture (no `app.asar` patching) and extended with live Video/Image-to-ASCII conversion.*
 
 ---
 
@@ -63,6 +64,13 @@ Every effect can be toggled **ON / OFF** independently in **Prism Effects**:
 
 ### 7. Full Native Antigravity 2.0 Overlay Theming
 - Styles native Settings dialogs (`.settings-modal-container`), timeline/minimap hover cards (`[data-hover-card-popup]`), popovers (`.agy-overlay`), model picker, context menus, and toasts to seamlessly match your active theme.
+
+### 8. Live ASCII Backdrop Mode & Chat Layout Tweaks
+- **Three Seamless Backdrop Modes (`Image` | `Video` | `ASCII`):** Switch freely between static artwork, live video, or real-time colored **ASCII Art** directly from **Appearance → Backdrop Wallpaper**.
+- **Video/Image-to-ASCII + 10 Generative Scenes:** Converts your active live video (e.g. `ryo-yamada-bg.mp4`) or static wallpaper (`fern-bg.jpg`, custom uploads) into real-time colored ASCII (~19 FPS throttled, auto-pauses when minimized/hidden), or choose from 10 procedural scenes (*Aurora Borealis*, *Digital Rain (Matrix)*, *Starfield Warp*, *Midnight Ocean Waves*, *Fireflies Meadow*, *Sakura Drift*, *Solar System Orbit*, *Cyber Hex Grid*, *Hyper Plasma*, *Quiet Snowfall*).
+- **Full ASCII Controls:** Glyph Style (`ASCII`, `Blocks`, `Braille`, `Katakana`), Grid Density (`Fine`, `Normal`, `Chunky`), Color Mode (`Original`, `Theme Tint`, `Matrix`), Intensity slider (`20–100%`), and Play/Pause.
+- **Chat Layout Tweaks (`Chat & Avatars`):** Adjustable **Chat Width** (`Compact` / `Default` / `Wide` / `Full`), **Chat Text Size** (`12px–18px`), and **Clean Start Screen** toggle.
+- **Instant `/theme` Slash Commands:** Type `/theme ascii`, `/theme video`, `/theme image`, `/theme ryo`, `/theme fern`, `/theme random`, `/theme pause`, `/theme play`, `/theme on`, or `/theme off` directly in the chat box and press Enter.
 
 ---
 
@@ -148,11 +156,12 @@ bash scripts/install-unix.sh
 
 ---
 
-## Keyboard Shortcuts
+## Keyboard Shortcuts & Chat Commands
 
-- **`Alt + Shift + T`** — Open **Custom Theme Studio** anytime
+- **`Alt + Shift + T`** or **`Ctrl + Alt + W`** — Open **Custom Theme Studio** anytime
 - **`Esc`** — Close Custom Theme Studio / skip Boot Intro
 - **`Space` / `Enter`** — Skip Boot Intro
+- **`/theme <arg>`** — Quick switcher in the chat composer (`ascii`, `video`, `image`, `ryo`, `fern`, `random`, `pause`, `play`, `on`, `off`, or any preset/scene name)
 
 ---
 

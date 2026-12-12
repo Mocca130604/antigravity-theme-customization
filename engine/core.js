@@ -83,6 +83,29 @@
   const STORAGE_BOOT_VOICE_LANG = 'agy_boot_voice_lang_v1';
   const STORAGE_CUSTOM_BOOT_BG = 'agy_custom_boot_bg_v1';
   const STORAGE_CUSTOM_MASCOTS = 'agy_custom_mascots_v1';
+  const STORAGE_ASCII_SOURCE = 'agy_ascii_source_v1';
+  const STORAGE_ASCII_GLYPH = 'agy_ascii_glyph_v1';
+  const STORAGE_ASCII_DENSITY = 'agy_ascii_density_v1';
+  const STORAGE_ASCII_COLOR = 'agy_ascii_color_v1';
+  const STORAGE_ASCII_INTENSITY = 'agy_ascii_intensity_v1';
+  const STORAGE_ASCII_PAUSED = 'agy_ascii_paused_v1';
+  const STORAGE_CHAT_WIDTH = 'agy_chat_width_v1';
+  const STORAGE_CHAT_FONT_SIZE = 'agy_chat_font_size_v1';
+  const STORAGE_CLEAN_START = 'agy_clean_start_v1';
+
+  const ASCII_SCENES = [
+    { id: 'media', name: 'Active Video / Image (Live)' },
+    { id: 'aurora', name: 'Aurora Borealis' },
+    { id: 'matrix', name: 'Digital Rain (Matrix)' },
+    { id: 'starfield', name: 'Starfield Warp' },
+    { id: 'ocean', name: 'Midnight Ocean Waves' },
+    { id: 'fireflies', name: 'Fireflies Meadow' },
+    { id: 'sakura', name: 'Sakura Drift' },
+    { id: 'solar', name: 'Solar System Orbit' },
+    { id: 'cybergrid', name: 'Cyber Hex Grid' },
+    { id: 'plasma', name: 'Hyper Plasma' },
+    { id: 'snowfall', name: 'Quiet Snowfall' }
+  ];
   const GREETING_RX = /^(?:Hey\s+[^,]{1,40},\s+what\s+should\s+we\s+build\s+today\??|Good\s+to\s+see\s+you,\s+[^.]{1,40}\.\s+What'?s\s+next\??|What\s+(?:should|are)\s+we\s+build(?:ing)?\s+today\??|Welcome\s+back[,.!\s]+[^.!?]{0,40}(?:[.!?]\s*(?:Where\s+should\s+we\s+pick\s+up|What'?s\s+next|What\s+should\s+we\s+build)[^.!?]{0,40}[.!?]?)?|Where\s+should\s+we\s+pick\s+up\??|Ready\s+(?:to\s+build|when\s+you\s+are)[,.!\s]*.*)$/i;
 
   const CHECK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
@@ -504,9 +527,9 @@
       : (init.wpEnabled !== undefined ? init.wpEnabled : true);
     const activeThObj = THEMES[themeName] || THEMES[DEFAULT_THEME_KEY] || {};
     const storedMode = localStorage.getItem(STORAGE_WP_MODE);
-    const wpMode = (storedMode === 'video' || storedMode === 'image')
+    const wpMode = (storedMode === 'video' || storedMode === 'image' || storedMode === 'ascii')
       ? storedMode
-      : ((init.wpMode === 'video' || init.wpMode === 'image') ? init.wpMode : (activeThObj.wallpaperVideo ? 'video' : 'image'));
+      : ((init.wpMode === 'video' || init.wpMode === 'image' || init.wpMode === 'ascii') ? init.wpMode : (activeThObj.wallpaperVideo ? 'video' : 'image'));
     const rawCustomWp = localStorage.getItem(STORAGE_CUSTOM_WP);
     const customWp = rawCustomWp !== null ? rawCustomWp : (init.customWp || '');
     const rawCustomVid = localStorage.getItem(STORAGE_CUSTOM_VIDEO);
@@ -579,6 +602,31 @@
     const rawBootLang = localStorage.getItem(STORAGE_BOOT_VOICE_LANG) ?? init.bootVoiceLang ?? 'ja';
     const bootVoiceLang = (rawBootLang === 'en' || rawBootLang === 'mix') ? rawBootLang : 'ja';
     const customBootBg = localStorage.getItem(STORAGE_CUSTOM_BOOT_BG) ?? init.customBootBg ?? '';
+    const validAsciiSources = ASCII_SCENES.map((s) => s.id);
+    const rawAsciiSrc = localStorage.getItem(STORAGE_ASCII_SOURCE) ?? init.asciiSource ?? 'media';
+    const asciiSource = validAsciiSources.includes(rawAsciiSrc) ? rawAsciiSrc : 'media';
+    const rawAsciiGlyph = localStorage.getItem(STORAGE_ASCII_GLYPH) ?? init.asciiGlyph ?? 'ascii';
+    const asciiGlyph = ['ascii', 'blocks', 'braille', 'katakana'].includes(rawAsciiGlyph) ? rawAsciiGlyph : 'ascii';
+    const rawAsciiDensity = localStorage.getItem(STORAGE_ASCII_DENSITY) ?? init.asciiDensity ?? 'normal';
+    const asciiDensity = ['fine', 'normal', 'chunky'].includes(rawAsciiDensity) ? rawAsciiDensity : 'normal';
+    const rawAsciiColor = localStorage.getItem(STORAGE_ASCII_COLOR) ?? init.asciiColor ?? 'original';
+    const asciiColor = ['original', 'theme', 'matrix'].includes(rawAsciiColor) ? rawAsciiColor : 'original';
+    const rawAsciiInt = localStorage.getItem(STORAGE_ASCII_INTENSITY) ?? init.asciiIntensity;
+    const asciiIntensity = rawAsciiInt !== undefined && rawAsciiInt !== null && rawAsciiInt !== ''
+      ? Math.max(20, Math.min(100, parseInt(rawAsciiInt, 10) || 88))
+      : 88;
+    const asciiPaused = localStorage.getItem(STORAGE_ASCII_PAUSED) !== null
+      ? localStorage.getItem(STORAGE_ASCII_PAUSED) === 'true'
+      : Boolean(init.asciiPaused);
+    const rawChatWidth = localStorage.getItem(STORAGE_CHAT_WIDTH) ?? init.chatWidth ?? 'default';
+    const chatWidth = ['compact', 'default', 'wide', 'full'].includes(rawChatWidth) ? rawChatWidth : 'default';
+    const rawChatFont = localStorage.getItem(STORAGE_CHAT_FONT_SIZE) ?? init.chatFontSize;
+    const chatFontSize = rawChatFont !== undefined && rawChatFont !== null && rawChatFont !== ''
+      ? Math.max(12, Math.min(18, parseInt(rawChatFont, 10) || 14))
+      : 14;
+    const cleanStart = localStorage.getItem(STORAGE_CLEAN_START) !== null
+      ? localStorage.getItem(STORAGE_CLEAN_START) === 'true'
+      : Boolean(init.cleanStart);
     const cached = {
       themeEnabled, themeName, bubbleName, inputStyle, dimming, wpEnabled, wpMode,
       customWp, customVideo, savedImages, savedVideos,
@@ -587,7 +635,9 @@
       bootIntro, sketchReveal, tawaGreeting,
       prismSmoothCaret, prismClickRipple, prismInkStream, prismCodeFold, prismMascot, prismMascotType, prismMascotOffset, prismContextVial,
       prismThoughtTranslator, prismCornerStyle,
-      bootStyle, bootVoiceLang, customBootBg
+      bootStyle, bootVoiceLang, customBootBg,
+      asciiSource, asciiGlyph, asciiDensity, asciiColor, asciiIntensity, asciiPaused,
+      chatWidth, chatFontSize, cleanStart
     };
     window.__AGY_STATE_CACHE__ = cached;
     return cached;
@@ -994,6 +1044,7 @@
     }
     if (!st.wpEnabled) {
       clearRevealRaf();
+      if (typeof stopAsciiBackdrop === 'function') stopAsciiBackdrop();
       releaseVideoDecoder(document.getElementById('agy-live-bg-video'));
       if (layer) layer.classList.add('agy-bg-hidden');
       return;
@@ -1007,6 +1058,7 @@
         <div id="agy-live-media-wrap" style="position:absolute;inset:0;overflow:hidden;">
           <video id="agy-live-bg-video" autoplay muted loop playsinline style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;opacity:0;transition:opacity 0.3s ease;"></video>
           <img id="agy-live-bg-img" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;" />
+          <canvas id="agy-ascii-bg-canvas" style="position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:1;contain:strict;"></canvas>
           <div id="agy-live-scrim" style="position:absolute;inset:0;pointer-events:none;z-index:2;opacity:0;transition:opacity 0.25s ease;"></div>
         </div>
         <canvas id="agy-sketch-reveal-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none;"></canvas>
@@ -1345,6 +1397,33 @@
       if (overrides.customBootBg !== undefined) {
         localStorage.setItem(STORAGE_CUSTOM_BOOT_BG, String(st.customBootBg || ''));
       }
+      if (overrides.asciiSource !== undefined) {
+        localStorage.setItem(STORAGE_ASCII_SOURCE, String(st.asciiSource));
+      }
+      if (overrides.asciiGlyph !== undefined) {
+        localStorage.setItem(STORAGE_ASCII_GLYPH, String(st.asciiGlyph));
+      }
+      if (overrides.asciiDensity !== undefined) {
+        localStorage.setItem(STORAGE_ASCII_DENSITY, String(st.asciiDensity));
+      }
+      if (overrides.asciiColor !== undefined) {
+        localStorage.setItem(STORAGE_ASCII_COLOR, String(st.asciiColor));
+      }
+      if (overrides.asciiIntensity !== undefined) {
+        localStorage.setItem(STORAGE_ASCII_INTENSITY, String(st.asciiIntensity));
+      }
+      if (overrides.asciiPaused !== undefined) {
+        localStorage.setItem(STORAGE_ASCII_PAUSED, String(st.asciiPaused));
+      }
+      if (overrides.chatWidth !== undefined) {
+        localStorage.setItem(STORAGE_CHAT_WIDTH, String(st.chatWidth));
+      }
+      if (overrides.chatFontSize !== undefined) {
+        localStorage.setItem(STORAGE_CHAT_FONT_SIZE, String(st.chatFontSize));
+      }
+      if (overrides.cleanStart !== undefined) {
+        localStorage.setItem(STORAGE_CLEAN_START, String(st.cleanStart));
+      }
     } catch (e) {}
     window.__AGY_STATE_CACHE__ = st;
 
@@ -1367,7 +1446,8 @@
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
     const wpUrl = toShortBlobUrl(resolveMediaUrl(st.customWp || mainTheme.wallpaper || ''));
     const wpVideoUrl = resolveMediaUrl(st.customVideo || mainTheme.wallpaperVideo || '');
-    const isVideoMode = Boolean(st.wpEnabled && st.wpMode === 'video' && wpVideoUrl);
+    const isAsciiMode = Boolean(st.wpEnabled && st.wpMode === 'ascii');
+    const isVideoMode = Boolean(st.wpEnabled && ((st.wpMode === 'video') || (isAsciiMode && st.asciiSource === 'media')) && wpVideoUrl);
 
     let styleEl = document.getElementById('antigravity-custom-theme-active');
     if (!styleEl) {
@@ -1783,6 +1863,7 @@
       hookShellMetrics(true);
     }
     syncVideoAndRevealLayer(st, mainTheme, wpUrl, wpVideoUrl, isVideoMode, overlayRgb, overlayAlpha, bgPosition, effectiveBlur);
+    syncAsciiBackdrop(st, mainTheme, wpUrl, wpVideoUrl);
 
     const sidePanelCss = st.wpEnabled ? `
       /* Frosted pre-baked glass + dark/light reading scrim for right-side Artifact / Text / Diff split panels */
@@ -2105,6 +2186,234 @@
     }
   }
 
+  function stopAsciiBackdrop() {
+    if (window.__AGY_ASCII_RAF__) {
+      cancelAnimationFrame(window.__AGY_ASCII_RAF__);
+      window.__AGY_ASCII_RAF__ = 0;
+    }
+    const cv = document.getElementById('agy-ascii-bg-canvas');
+    if (cv) {
+      cv.style.display = 'none';
+      const ctx = cv.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, cv.width, cv.height);
+    }
+  }
+
+  function syncAsciiBackdrop(st, mainTheme, wpImageUrl, wpVideoUrl) {
+    const isAscii = Boolean(st && st.themeEnabled && st.wpEnabled && st.wpMode === 'ascii');
+    if (!isAscii) {
+      stopAsciiBackdrop();
+      return;
+    }
+    const layer = document.getElementById('agy-live-bg-layer');
+    if (!layer) return;
+    layer.classList.remove('agy-bg-hidden');
+
+    let canvas = document.getElementById('agy-ascii-bg-canvas');
+    if (!canvas) {
+      const wrap = document.getElementById('agy-live-media-wrap') || layer;
+      canvas = document.createElement('canvas');
+      canvas.id = 'agy-ascii-bg-canvas';
+      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1;contain:strict;';
+      wrap.appendChild(canvas);
+    }
+    canvas.style.display = 'block';
+    canvas.style.opacity = String(Math.max(0.2, Math.min(1, (st.asciiIntensity || 88) / 100)));
+
+    const vidEl = document.getElementById('agy-live-bg-video');
+    const imgEl = document.getElementById('agy-live-bg-img');
+    const scrimEl = document.getElementById('agy-live-scrim');
+    if (vidEl) vidEl.style.opacity = '0';
+    if (imgEl) imgEl.style.display = 'none';
+    if (scrimEl) scrimEl.style.opacity = '0.52';
+
+    const GLYPH_SETS = {
+      ascii: ' .:-=+*#%@',
+      blocks: ' \u2591\u2592\u2593\u2588',
+      braille: ' \u2801\u2803\u2807\u280f\u281f\u283f\u287f\u28ff',
+      katakana: ' \uff65\uff67\uff71\uff72\uff73\uff74\uff75\uff76\uff77\uff78\uff79\uff7a\uff7b\uff7c\uff7d\uff7e\uff7f\uff80\uff81'
+    };
+    const DENSITY_CELL = { fine: 9, normal: 13, chunky: 18 };
+    const glyphs = GLYPH_SETS[st.asciiGlyph] || GLYPH_SETS.ascii;
+    const cellH = DENSITY_CELL[st.asciiDensity] || 13;
+    const cellW = Math.round(cellH * 0.62);
+    const sourceMode = st.asciiSource || 'media';
+    const colorMode = st.asciiColor || 'original';
+    const themeHex = (mainTheme && mainTheme.primary) || '#3b82f6';
+    const secHex = (mainTheme && mainTheme.secondary) || '#60a5fa';
+    const bgHex = (mainTheme && mainTheme.overlayRgb) ? `rgb(${mainTheme.overlayRgb})` : '#060e24';
+
+    const parseHex = (hex) => {
+      const m = String(hex || '#3b82f6').replace('#', '');
+      const n = parseInt(m.length === 3 ? m.split('').map((c) => c + c).join('') : m, 16);
+      return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [59, 130, 246];
+    };
+    const [tr, tg, tb] = parseHex(themeHex);
+    const [sr, sg, sb] = parseHex(secHex);
+
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+    let sampleCanvas = window.__AGY_ASCII_SAMPLE_CV__ || document.createElement('canvas');
+    window.__AGY_ASCII_SAMPLE_CV__ = sampleCanvas;
+    const sctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+
+    let staticImg = null;
+    if (sourceMode === 'media' && !wpVideoUrl && wpImageUrl) {
+      staticImg = new Image();
+      if (!/^(?:data|blob|file):/i.test(wpImageUrl)) staticImg.crossOrigin = 'anonymous';
+      staticImg.src = wpImageUrl;
+    }
+
+    if (window.__AGY_ASCII_RAF__) {
+      cancelAnimationFrame(window.__AGY_ASCII_RAF__);
+      window.__AGY_ASCII_RAF__ = 0;
+    }
+
+    let lastFrameAt = 0;
+    const FRAME_INTERVAL = 52;
+
+    const drawFrame = (ts) => {
+      if (!canvas.isConnected || canvas.style.display === 'none') {
+        window.__AGY_ASCII_RAF__ = 0;
+        return;
+      }
+      const curSt = getState();
+      if (!curSt.themeEnabled || !curSt.wpEnabled || curSt.wpMode !== 'ascii') {
+        stopAsciiBackdrop();
+        return;
+      }
+      if (!curSt.asciiPaused && !document.hidden && (ts - lastFrameAt >= FRAME_INTERVAL || lastFrameAt === 0)) {
+        lastFrameAt = ts;
+        const w = Math.max(320, Math.round(canvas.clientWidth || window.innerWidth));
+        const h = Math.max(200, Math.round(canvas.clientHeight || window.innerHeight));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const cols = Math.max(24, Math.floor(w / cellW));
+        const rows = Math.max(14, Math.floor(h / cellH));
+
+        ctx.fillStyle = bgHex;
+        ctx.fillRect(0, 0, w, h);
+        ctx.font = `${cellH}px ui-monospace, 'Cascadia Mono', Consolas, monospace`;
+        ctx.textBaseline = 'top';
+
+        const t = ts * 0.001;
+        let pixels = null;
+        if (sourceMode === 'media' && sctx) {
+          if (sampleCanvas.width !== cols || sampleCanvas.height !== rows) {
+            sampleCanvas.width = cols;
+            sampleCanvas.height = rows;
+          }
+          const mediaNode = (wpVideoUrl && vidEl && vidEl.readyState >= 2)
+            ? vidEl
+            : (staticImg && staticImg.complete && staticImg.naturalWidth > 0 ? staticImg : null);
+          if (mediaNode) {
+            try {
+              sctx.drawImage(mediaNode, 0, 0, cols, rows);
+              pixels = sctx.getImageData(0, 0, cols, rows).data;
+            } catch (e) { pixels = null; }
+          }
+        }
+
+        const gLen = glyphs.length - 1;
+        for (let r = 0; r < rows; r++) {
+          const ny = r / rows;
+          const py = r * cellH;
+          for (let c = 0; c < cols; c++) {
+            const nx = c / cols;
+            let lum = 0;
+            let cr = tr, cg = tg, cb = tb;
+
+            if (pixels) {
+              const idx = (r * cols + c) * 4;
+              const pr = pixels[idx], pg = pixels[idx + 1], pb = pixels[idx + 2];
+              lum = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255;
+              if (colorMode === 'original') {
+                cr = pr; cg = pg; cb = pb;
+              } else if (colorMode === 'matrix') {
+                cr = Math.round(30 + lum * 40); cg = Math.round(110 + lum * 145); cb = Math.round(45 + lum * 55);
+              } else {
+                const mix = Math.min(1, lum * 1.15);
+                cr = Math.round(tr * (1 - mix) + sr * mix);
+                cg = Math.round(tg * (1 - mix) + sg * mix);
+                cb = Math.round(tb * (1 - mix) + sb * mix);
+              }
+            } else {
+              if (sourceMode === 'matrix') {
+                const speed = 1.4 + ((c * 17) % 11) * 0.22;
+                const drop = ((ny * 18 - t * speed + ((c * 31) % 19)) % 18 + 18) % 18;
+                lum = drop < 1.2 ? 1.0 : Math.max(0, 1 - drop / 9);
+                cr = drop < 1.2 ? 210 : 34; cg = drop < 1.2 ? 255 : Math.round(140 + lum * 115); cb = drop < 1.2 ? 220 : 88;
+              } else if (sourceMode === 'starfield') {
+                const dx = nx - 0.5, dy = (ny - 0.5) * 1.4;
+                const dist = Math.hypot(dx, dy) + 0.001;
+                const ang = Math.atan2(dy, dx);
+                const wave = Math.sin(ang * 14 + t * 0.4) * Math.sin(1 / dist - t * 2.4);
+                lum = wave > 0.62 ? (wave - 0.62) * 2.6 : 0;
+              } else if (sourceMode === 'ocean') {
+                const wave = Math.sin(nx * 10 + t * 1.3 + Math.sin(ny * 6 - t)) * 0.5 + 0.5;
+                lum = ny > 0.35 ? wave * (0.35 + ny * 0.65) : Math.max(0, 0.25 - ny) * 0.8;
+              } else if (sourceMode === 'fireflies') {
+                const v = Math.sin(nx * 18 + t * 0.9) * Math.cos(ny * 14 - t * 0.7) * Math.sin((nx + ny) * 9 + t * 1.4);
+                lum = v > 0.48 ? (v - 0.48) * 1.9 : 0.04;
+                if (colorMode === 'original') { cr = 250; cg = 220; cb = 110; }
+              } else if (sourceMode === 'sakura') {
+                const drift = Math.sin(nx * 12 - t * 1.1 + ny * 6) * Math.cos(ny * 10 - t * 0.8);
+                lum = drift > 0.42 ? (drift - 0.42) * 1.7 : 0.05;
+                if (colorMode === 'original') { cr = 249; cg = 168; cb = 212; }
+              } else if (sourceMode === 'solar') {
+                const dx = (nx - 0.5) * 1.7, dy = ny - 0.5;
+                const d = Math.hypot(dx, dy);
+                const ring = Math.abs(Math.sin(d * 24 - t * 0.6)) < 0.09 ? 0.55 : 0;
+                const sun = d < 0.1 ? (1 - d * 8) : 0;
+                const planet = Math.hypot(dx - Math.cos(t * 0.8) * 0.34, dy - Math.sin(t * 0.8) * 0.24) < 0.045 ? 0.95 : 0;
+                lum = Math.min(1, sun + ring + planet);
+                if (colorMode === 'original' && sun > 0.2) { cr = 251; cg = 191; cb = 36; }
+              } else if (sourceMode === 'cybergrid') {
+                const gx = Math.abs(((nx * 14 + t * 0.2) % 1) - 0.5);
+                const gy = Math.abs(((ny * 9 - t * 0.45) % 1) - 0.5);
+                lum = (gx < 0.06 || gy < 0.07) ? (0.35 + ny * 0.55) : 0.03;
+              } else if (sourceMode === 'plasma') {
+                const v = (Math.sin(nx * 8 + t) + Math.sin(ny * 7 - t * 1.2) + Math.sin((nx + ny) * 6 + t * 0.8)) / 3;
+                lum = v * 0.5 + 0.5;
+              } else if (sourceMode === 'snowfall') {
+                const fl = Math.sin(c * 12.9898 + Math.floor(r - t * 4.5) * 78.233) * 43758.5453;
+                const frac = fl - Math.floor(fl);
+                lum = frac > 0.94 ? 0.85 : 0.03;
+                if (colorMode === 'original') { cr = 224; cg = 242; cb = 254; }
+              } else {
+                const band = Math.sin(nx * 6 + t * 0.7) * 0.16 + Math.cos(nx * 11 - t * 0.4) * 0.08 + 0.42;
+                const dist = Math.abs(ny - band);
+                lum = Math.max(0, 1 - dist * 4.2) * (0.65 + 0.35 * Math.sin(nx * 14 + t * 1.4));
+              }
+              if (colorMode === 'matrix') {
+                cr = 34; cg = Math.round(120 + lum * 135); cb = 88;
+              } else if (colorMode === 'theme') {
+                cr = Math.round(tr * 0.65 + sr * 0.35);
+                cg = Math.round(tg * 0.65 + sg * 0.35);
+                cb = Math.round(tb * 0.65 + sb * 0.35);
+              }
+            }
+
+            if (lum < 0.06) continue;
+            const ch = glyphs[Math.min(gLen, Math.max(1, Math.round(lum * gLen)))];
+            if (!ch || ch === ' ') continue;
+            ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+            ctx.fillText(ch, c * cellW, py);
+          }
+        }
+      }
+      if (!curSt.asciiPaused) {
+        window.__AGY_ASCII_RAF__ = requestAnimationFrame(drawFrame);
+      } else {
+        window.__AGY_ASCII_RAF__ = 0;
+      }
+    };
+
+    window.__AGY_ASCII_RAF__ = requestAnimationFrame(drawFrame);
+  }
+
   function syncUiPowerState(stOverride) {
     const st = stOverride || getState();
     const isOn = Boolean(st.themeEnabled);
@@ -2320,6 +2629,12 @@
       [data-testid="interaction-takeover-card"] button:hover {
         background: ${hoverCol} !important;
       }
+      /* Chat Layout Tweaks (Chat Width, Text Size, Clean Start Screen) */
+      ${st.chatWidth === 'compact' ? '[data-testid="agent-response"], [data-testid="user-message"], .agy-chat-frame { max-width: 680px !important; }' : ''}
+      ${st.chatWidth === 'wide' ? '.agy-shell [class*="max-w-3xl"], .agy-shell [class*="max-w-4xl"] { max-width: 1080px !important; }' : ''}
+      ${st.chatWidth === 'full' ? '.agy-shell [class*="max-w-3xl"], .agy-shell [class*="max-w-4xl"], .agy-shell [class*="max-w-5xl"] { max-width: 96% !important; }' : ''}
+      ${st.chatFontSize && st.chatFontSize !== 14 ? `[data-testid="agent-response"], [data-testid="user-message"] { font-size: ${st.chatFontSize}px !important; }` : ''}
+      ${st.cleanStart ? '.agy-shell [data-testid="starter-prompts"], .agy-shell [data-testid="suggested-prompts"], .agy-shell [data-testid="welcome-suggestions"] { display: none !important; }' : ''}
       [role="menuitem"]:hover,
       [role="menuitem"][data-highlighted],
       [role="option"]:hover,
@@ -3177,6 +3492,7 @@
     window.__AGY_LAST_TOPBAR_EL__ = null;
     window.__AGY_LAST_SIDE_OPEN__ = null;
     window.__AGY_USE_BAKED_GLASS__ = false;
+    stopAsciiBackdrop();
     releaseVideoDecoder(document.getElementById('agy-live-bg-video'));
     revokeAllAgyBlobs();
     if (fullTeardown) {
@@ -3798,7 +4114,9 @@
     STORAGE_PRISM_CARET, STORAGE_PRISM_RIPPLE, STORAGE_PRISM_INK,
     STORAGE_PRISM_CODE_FOLD, STORAGE_PRISM_CORNER, STORAGE_PRISM_MASCOT, STORAGE_PRISM_MASCOT_TYPE, STORAGE_PRISM_VIAL,
     STORAGE_PRISM_TRANSLATE, STORAGE_BOOT_STYLE, STORAGE_BOOT_VOICE_LANG, STORAGE_CUSTOM_BOOT_BG,
-    CHECK_SVG, MASCOT_CATALOG, INPUT_STYLES,
+    STORAGE_ASCII_SOURCE, STORAGE_ASCII_GLYPH, STORAGE_ASCII_DENSITY, STORAGE_ASCII_COLOR, STORAGE_ASCII_INTENSITY, STORAGE_ASCII_PAUSED,
+    STORAGE_CHAT_WIDTH, STORAGE_CHAT_FONT_SIZE, STORAGE_CLEAN_START,
+    CHECK_SVG, MASCOT_CATALOG, INPUT_STYLES, ASCII_SCENES,
     getAllMascots, getCustomMascots, addCustomMascot, addCustomMascotsBatch, removeCustomMascot, renderMascotVisual, loadCompanionPackManifest,
     escapeHtml, canonicalMediaKey, isSameMediaUrl, deriveMediaName,
     getMediaLibrary, upsertSavedMedia, removeSavedMediaFromStore,
@@ -3853,10 +4171,51 @@
     if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'd') {
       taskVoiceState.userCancelledAt = Date.now();
     }
-    if (e.altKey && e.shiftKey && String(e.key || '').toLowerCase() === 't') {
+    if ((e.altKey && e.shiftKey && String(e.key || '').toLowerCase() === 't')
+      || (e.ctrlKey && e.altKey && String(e.key || '').toLowerCase() === 'w')) {
       e.preventDefault();
       if (typeof window.__ANTIGRAVITY_OPEN_THEME_MODAL__ === 'function') {
         window.__ANTIGRAVITY_OPEN_THEME_MODAL__();
+      }
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+      const active = document.activeElement;
+      if (active && active.isContentEditable) {
+        const raw = String(active.textContent || '').trim();
+        if (/^\/theme(?:\s+.*)?$/i.test(raw)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const arg = raw.replace(/^\/theme\s*/i, '').trim().toLowerCase();
+          try {
+            document.execCommand('selectAll', false, null);
+            document.execCommand('delete', false, null);
+          } catch (err) {}
+          if (!arg) {
+            if (typeof window.__ANTIGRAVITY_OPEN_THEME_MODAL__ === 'function') window.__ANTIGRAVITY_OPEN_THEME_MODAL__();
+          } else if (arg === 'off') {
+            applyTheme({ themeEnabled: false });
+          } else if (arg === 'on') {
+            applyTheme({ themeEnabled: true });
+          } else if (arg === 'ascii' || arg === 'video' || arg === 'image') {
+            applyTheme({ wpMode: arg, wpEnabled: true, themeEnabled: true });
+          } else if (arg === 'pause' || arg === 'play') {
+            applyTheme({ asciiPaused: arg === 'pause' });
+          } else if (arg === 'random') {
+            const picked = THEME_KEYS[Math.floor(Math.random() * THEME_KEYS.length)];
+            if (picked) applyTheme({ themeName: picked, bubbleName: picked, themeEnabled: true });
+          } else {
+            const matchTheme = THEME_KEYS.find((k) => k.toLowerCase().includes(arg));
+            if (matchTheme) {
+              const thObj = THEMES[matchTheme] || {};
+              applyTheme({ themeName: matchTheme, bubbleName: matchTheme, wpMode: thObj.wallpaperVideo ? 'video' : 'image', themeEnabled: true });
+            } else {
+              const matchScene = ASCII_SCENES.find((sc) => sc.id.includes(arg) || sc.name.toLowerCase().includes(arg));
+              if (matchScene) {
+                applyTheme({ wpMode: 'ascii', asciiSource: matchScene.id, wpEnabled: true, themeEnabled: true });
+              }
+            }
+          }
+        }
       }
     }
   }, { capture: true, signal: window.__AGY_SCROLL_AC__.signal });
@@ -3880,7 +4239,7 @@
     if (vid && vid.dataset.agyPausedByHidden === '1') {
       delete vid.dataset.agyPausedByHidden;
       const cur = getState();
-      if (cur.wpEnabled && cur.wpMode === 'video' && vid.getAttribute('data-src')) {
+      if (cur.wpEnabled && (cur.wpMode === 'video' || (cur.wpMode === 'ascii' && cur.asciiSource === 'media')) && vid.getAttribute('data-src')) {
         vid.play().catch(() => {});
       }
     }

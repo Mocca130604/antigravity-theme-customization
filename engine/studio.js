@@ -35,6 +35,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     STORAGE_BOOT_STYLE,
     STORAGE_BOOT_VOICE_LANG,
     STORAGE_CUSTOM_BOOT_BG,
+    STORAGE_ASCII_SOURCE,
+    STORAGE_ASCII_GLYPH,
+    STORAGE_ASCII_DENSITY,
+    STORAGE_ASCII_COLOR,
+    STORAGE_ASCII_INTENSITY,
+    STORAGE_ASCII_PAUSED,
+    STORAGE_CHAT_WIDTH,
+    STORAGE_CHAT_FONT_SIZE,
+    STORAGE_CLEAN_START,
+    ASCII_SCENES,
     CHECK_SVG,
     MASCOT_CATALOG,
     INPUT_STYLES,
@@ -343,12 +353,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             <div class="agy-set-row">
               <div>
                 <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Backdrop Wallpaper</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Display live video or static artwork behind the workspace.</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Display static artwork, live video, or real-time ASCII art behind the workspace.</div>
               </div>
               <div style="display: flex; align-items: center; gap: 10px;">
                 <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
                   <button id="agy-mode-image" type="button" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; background: ${st.wpMode === 'image' ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.wpMode === 'image' ? '#ffffff' : '#94a3b8'}; font-weight: ${st.wpMode === 'image' ? '600' : '400'};">Image</button>
                   <button id="agy-mode-video" type="button" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'video' ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.wpMode === 'video' ? '#ffffff' : '#94a3b8'}; font-weight: ${st.wpMode === 'video' ? '600' : '400'};">Video</button>
+                  <button id="agy-mode-ascii" type="button" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; border-left: 1px solid ${mainTheme.borderColor}; background: ${st.wpMode === 'ascii' ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.wpMode === 'ascii' ? '#ffffff' : '#94a3b8'}; font-weight: ${st.wpMode === 'ascii' ? '600' : '400'};">ASCII</button>
                 </div>
                 <input id="agy-wp-toggle" class="agy-sw" type="checkbox" ${st.wpEnabled ? 'checked' : ''} />
               </div>
@@ -390,6 +401,59 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
                 <button id="agy-replay-reveal-btn" type="button" style="padding: 3px 9px; border-radius: 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 11px; cursor: pointer;">Replay</button>
                 <input id="agy-sketch-toggle" class="agy-sw" type="checkbox" ${st.sketchReveal ? 'checked' : ''} />
               </div>
+            </div>
+          </div>
+          <div id="agy-ascii-settings-card" class="agy-studio-card" style="display: ${st.wpMode === 'ascii' ? 'block' : 'none'}; margin-bottom: 16px;">
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 600; color: #f8fafc;">ASCII Source</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Convert active video/image live or pick a generative ASCII scene.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <select id="agy-ascii-source" style="background: rgba(10,16,34,0.88); color: #f1f5f9; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 10px; font-size: 11.5px; cursor: pointer;">
+                  ${(ASCII_SCENES || []).map(sc => `<option value="${escapeHtml(sc.id)}" ${st.asciiSource === sc.id ? 'selected' : ''}>${escapeHtml(sc.name)}</option>`).join('')}
+                </select>
+                <button id="agy-ascii-pause-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.07); border: 1px solid ${mainTheme.borderColor}; color: #e2e8f0; font-size: 11.5px; cursor: pointer; white-space: nowrap;">${st.asciiPaused ? '▶ Play' : '⏸ Pause'}</button>
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Glyph Style</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Character ramp used to render luminance detail.</div>
+              </div>
+              <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
+                ${[['ascii', 'ASCII'], ['blocks', 'Blocks'], ['braille', 'Braille'], ['katakana', 'Katakana']].map(([id, label], idx) => `
+                  <button type="button" class="agy-ascii-glyph-btn" data-val="${id}" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.asciiGlyph === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.asciiGlyph === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.asciiGlyph === id ? '600' : '400'};">${label}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Grid Density &amp; Color</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Balance character crispness with color palette.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
+                  ${[['fine', 'Fine'], ['normal', 'Normal'], ['chunky', 'Chunky']].map(([id, label], idx) => `
+                    <button type="button" class="agy-ascii-density-btn" data-val="${id}" style="padding: 3px 8px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.asciiDensity === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.asciiDensity === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.asciiDensity === id ? '600' : '400'};">${label}</button>
+                  `).join('')}
+                </div>
+                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
+                  ${[['original', 'Original'], ['theme', 'Theme Tint'], ['matrix', 'Matrix']].map(([id, label], idx) => `
+                    <button type="button" class="agy-ascii-color-btn" data-val="${id}" style="padding: 3px 8px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.asciiColor === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.asciiColor === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.asciiColor === id ? '600' : '400'};">${label}</button>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">ASCII Intensity</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Opacity of the ASCII canvas layer. Tip: <code style="font-size: 11px; color: #93c5fd;">/theme ascii</code> or <code style="font-size: 11px; color: #93c5fd;">Ctrl+Alt+W</code>.</div>
+              </div>
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #94a3b8;">
+                <input id="agy-ascii-intensity" type="range" min="20" max="100" value="${st.asciiIntensity}" style="width: 110px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <span id="agy-ascii-intensity-val" style="min-width: 34px; text-align: right; color: #e2e8f0;">${st.asciiIntensity}%</span>
+              </label>
             </div>
           </div>
           <div id="agy-presets-section"></div>
@@ -669,7 +733,37 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         <!-- TAB 6: CHAT & AVATARS -->
         <div class="agy-tab-pane" data-agy-pane="chat" style="display: none;">
           <div class="agy-pane-h1">Chat &amp; Avatars</div>
-          <div class="agy-pane-sub">Customize user &amp; agent avatars, chat bubble frames, and input box style.</div>
+          <div class="agy-pane-sub">Customize chat layout, user &amp; agent avatars, chat bubble frames, and input box style.</div>
+          <div class="agy-studio-card" style="margin-bottom: 18px;">
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Chat Width</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Adjust maximum reading width of the conversation column.</div>
+              </div>
+              <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
+                ${[['compact', 'Compact'], ['default', 'Default'], ['wide', 'Wide'], ['full', 'Full']].map(([id, label], idx) => `
+                  <button type="button" class="agy-chat-width-btn" data-val="${id}" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.chatWidth === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.chatWidth === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.chatWidth === id ? '600' : '400'};">${label}</button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Chat Text Size</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Scale message body font size (12px – 18px).</div>
+              </div>
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #94a3b8;">
+                <input id="agy-chat-font-slider" type="range" min="12" max="18" value="${st.chatFontSize}" style="width: 110px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <span id="agy-chat-font-val" style="min-width: 34px; text-align: right; color: #e2e8f0;">${st.chatFontSize}px</span>
+              </label>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Clean Start Screen</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Hide suggestion chips &amp; starter clutter on empty chats to showcase your backdrop.</div>
+              </div>
+              <input id="agy-clean-start-toggle" class="agy-sw" type="checkbox" ${st.cleanStart ? 'checked' : ''} />
+            </div>
+          </div>
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div>
@@ -864,6 +958,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     const modeImgBtn = container.querySelector('#agy-mode-image');
     const modeVidBtn = container.querySelector('#agy-mode-video');
+    const modeAsciiBtn = container.querySelector('#agy-mode-ascii');
+    const asciiSettingsCard = container.querySelector('#agy-ascii-settings-card');
     const uploadStatus = container.querySelector('#agy-upload-status');
     function syncModeButtons(activeMode) {
       if (modeImgBtn) {
@@ -875,6 +971,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         modeVidBtn.style.background = activeMode === 'video' ? 'rgba(255,255,255,0.18)' : 'transparent';
         modeVidBtn.style.color = activeMode === 'video' ? '#ffffff' : '#a1a1aa';
         modeVidBtn.style.fontWeight = activeMode === 'video' ? '600' : '400';
+      }
+      if (modeAsciiBtn) {
+        modeAsciiBtn.style.background = activeMode === 'ascii' ? 'rgba(255,255,255,0.18)' : 'transparent';
+        modeAsciiBtn.style.color = activeMode === 'ascii' ? '#ffffff' : '#a1a1aa';
+        modeAsciiBtn.style.fontWeight = activeMode === 'ascii' ? '600' : '400';
+      }
+      if (asciiSettingsCard) {
+        asciiSettingsCard.style.display = activeMode === 'ascii' ? 'block' : 'none';
       }
     }
     if (modeImgBtn) {
@@ -898,6 +1002,93 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           uploadStatus.textContent = hasVid ? '' : 'Select a live video preset or a saved video below';
         }
         renderPresetsSection();
+      });
+    }
+    if (modeAsciiBtn) {
+      modeAsciiBtn.addEventListener('click', () => {
+        applyTheme({ wpMode: 'ascii', wpEnabled: true });
+        syncModeButtons('ascii');
+        if (wpToggle) wpToggle.checked = true;
+        if (uploadStatus) uploadStatus.textContent = '';
+        renderPresetsSection();
+      });
+    }
+
+    // Wire ASCII backdrop controls
+    const asciiSourceSel = container.querySelector('#agy-ascii-source');
+    const asciiPauseBtn = container.querySelector('#agy-ascii-pause-btn');
+    const asciiIntSlider = container.querySelector('#agy-ascii-intensity');
+    const asciiIntVal = container.querySelector('#agy-ascii-intensity-val');
+    function syncSegmentedBtns(selector, activeVal) {
+      container.querySelectorAll(selector).forEach((b) => {
+        const isSel = b.dataset.val === activeVal;
+        b.style.background = isSel ? 'rgba(255,255,255,0.18)' : 'transparent';
+        b.style.color = isSel ? '#ffffff' : '#94a3b8';
+        b.style.fontWeight = isSel ? '600' : '400';
+      });
+    }
+    if (asciiSourceSel) {
+      asciiSourceSel.addEventListener('change', (e) => {
+        applyTheme({ asciiSource: String(e.target.value || 'media'), wpMode: 'ascii', wpEnabled: true });
+      });
+    }
+    if (asciiPauseBtn) {
+      asciiPauseBtn.addEventListener('click', () => {
+        const nextPaused = !getState().asciiPaused;
+        applyTheme({ asciiPaused: nextPaused });
+        asciiPauseBtn.textContent = nextPaused ? '▶ Play' : '⏸ Pause';
+      });
+    }
+    container.querySelectorAll('.agy-ascii-glyph-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.val || 'ascii';
+        applyTheme({ asciiGlyph: val });
+        syncSegmentedBtns('.agy-ascii-glyph-btn', val);
+      });
+    });
+    container.querySelectorAll('.agy-ascii-density-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.val || 'normal';
+        applyTheme({ asciiDensity: val });
+        syncSegmentedBtns('.agy-ascii-density-btn', val);
+      });
+    });
+    container.querySelectorAll('.agy-ascii-color-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.val || 'original';
+        applyTheme({ asciiColor: val });
+        syncSegmentedBtns('.agy-ascii-color-btn', val);
+      });
+    });
+    if (asciiIntSlider) {
+      asciiIntSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (asciiIntVal) asciiIntVal.textContent = v + '%';
+        applyTheme({ asciiIntensity: v }, { debounceSave: true });
+      });
+    }
+
+    // Wire Chat Layout Tweaks
+    const chatFontSlider = container.querySelector('#agy-chat-font-slider');
+    const chatFontVal = container.querySelector('#agy-chat-font-val');
+    const cleanStartToggle = container.querySelector('#agy-clean-start-toggle');
+    container.querySelectorAll('.agy-chat-width-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.val || 'default';
+        applyTheme({ chatWidth: val });
+        syncSegmentedBtns('.agy-chat-width-btn', val);
+      });
+    });
+    if (chatFontSlider) {
+      chatFontSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (chatFontVal) chatFontVal.textContent = v + 'px';
+        applyTheme({ chatFontSize: v }, { debounceSave: true });
+      });
+    }
+    if (cleanStartToggle) {
+      cleanStartToggle.addEventListener('change', (e) => {
+        applyTheme({ cleanStart: Boolean(e.target.checked) });
       });
     }
 
@@ -1232,7 +1423,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting', 'prismSmoothCaret', 'prismClickRipple', 'prismInkStream', 'prismCodeFold', 'prismMascot', 'prismMascotType', 'prismContextVial', 'prismThoughtTranslator', 'prismCornerStyle', 'bootStyle', 'bootVoiceLang', 'customBootBg'];
+          const keys = ['themeEnabled', 'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'wpMode', 'customWp', 'customVideo', 'savedImages', 'savedVideos', 'taskVoices', 'taskVoiceEnabled', 'taskVoiceVol', 'customGreetings', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'bootIntro', 'sketchReveal', 'tawaGreeting', 'prismSmoothCaret', 'prismClickRipple', 'prismInkStream', 'prismCodeFold', 'prismMascot', 'prismMascotType', 'prismContextVial', 'prismThoughtTranslator', 'prismCornerStyle', 'bootStyle', 'bootVoiceLang', 'customBootBg', 'asciiSource', 'asciiGlyph', 'asciiDensity', 'asciiColor', 'asciiIntensity', 'asciiPaused', 'chatWidth', 'chatFontSize', 'cleanStart'];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
@@ -1278,6 +1469,15 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       localStorage.removeItem(STORAGE_BOOT_STYLE);
       localStorage.removeItem(STORAGE_BOOT_VOICE_LANG);
       localStorage.removeItem(STORAGE_CUSTOM_BOOT_BG);
+      if (STORAGE_ASCII_SOURCE) localStorage.removeItem(STORAGE_ASCII_SOURCE);
+      if (STORAGE_ASCII_GLYPH) localStorage.removeItem(STORAGE_ASCII_GLYPH);
+      if (STORAGE_ASCII_DENSITY) localStorage.removeItem(STORAGE_ASCII_DENSITY);
+      if (STORAGE_ASCII_COLOR) localStorage.removeItem(STORAGE_ASCII_COLOR);
+      if (STORAGE_ASCII_INTENSITY) localStorage.removeItem(STORAGE_ASCII_INTENSITY);
+      if (STORAGE_ASCII_PAUSED) localStorage.removeItem(STORAGE_ASCII_PAUSED);
+      if (STORAGE_CHAT_WIDTH) localStorage.removeItem(STORAGE_CHAT_WIDTH);
+      if (STORAGE_CHAT_FONT_SIZE) localStorage.removeItem(STORAGE_CHAT_FONT_SIZE);
+      if (STORAGE_CLEAN_START) localStorage.removeItem(STORAGE_CLEAN_START);
       const defTh = THEMES[DEFAULT_THEME_KEY] || {};
       const defMode = defTh.wallpaperVideo ? 'video' : 'image';
       applyTheme({
@@ -1312,9 +1512,29 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         prismCornerStyle: 'balanced',
         bootStyle: 'chill',
         bootVoiceLang: 'ja',
-        customBootBg: ''
+        customBootBg: '',
+        asciiSource: 'media',
+        asciiGlyph: 'ascii',
+        asciiDensity: 'normal',
+        asciiColor: 'original',
+        asciiIntensity: 85,
+        asciiPaused: false,
+        chatWidth: 'default',
+        chatFontSize: 14,
+        cleanStart: false
       });
       syncModeButtons(defMode);
+      if (asciiSourceSel) asciiSourceSel.value = 'media';
+      if (asciiPauseBtn) asciiPauseBtn.textContent = '⏸ Pause';
+      if (asciiIntSlider) asciiIntSlider.value = 85;
+      if (asciiIntVal) asciiIntVal.textContent = '85%';
+      syncSegmentedBtns('.agy-ascii-glyph-btn', 'ascii');
+      syncSegmentedBtns('.agy-ascii-density-btn', 'normal');
+      syncSegmentedBtns('.agy-ascii-color-btn', 'original');
+      syncSegmentedBtns('.agy-chat-width-btn', 'default');
+      if (chatFontSlider) chatFontSlider.value = 14;
+      if (chatFontVal) chatFontVal.textContent = '14px';
+      if (cleanStartToggle) cleanStartToggle.checked = false;
       if (bootToggle) bootToggle.checked = true;
       if (sketchToggle) sketchToggle.checked = true;
       if (greetingToggle) greetingToggle.checked = true;
@@ -1860,18 +2080,28 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       const host = container.querySelector('#agy-presets-section');
       if (!host) return;
       const curSt = getState();
+      const isAsciiTab = curSt.wpMode === 'ascii';
       const isVideoTab = curSt.wpMode === 'video';
-      const builtInKeys = THEME_KEYS.filter((name) => {
-        const th = THEMES[name] || {};
-        const isLive = Boolean(th.wallpaperVideo || th.mediaType === 'video');
-        return isVideoTab ? isLive : !isLive;
-      });
-      const savedItems = getMediaLibrary(isVideoTab ? 'video' : 'image');
+      const builtInKeys = isAsciiTab
+        ? THEME_KEYS.slice()
+        : THEME_KEYS.filter((name) => {
+            const th = THEMES[name] || {};
+            const isLive = Boolean(th.wallpaperVideo || th.mediaType === 'video');
+            return isVideoTab ? isLive : !isLive;
+          });
+      const savedItems = isAsciiTab
+        ? [
+            ...getMediaLibrary('video').map((it) => ({ ...it, _kind: 'video' })),
+            ...getMediaLibrary('image').map((it) => ({ ...it, _kind: 'image' }))
+          ]
+        : getMediaLibrary(isVideoTab ? 'video' : 'image').map((it) => ({ ...it, _kind: isVideoTab ? 'video' : 'image' }));
       const totalCount = builtInKeys.length + savedItems.length;
 
       const headerBadge = document.getElementById('agy-custom-theme-badge');
       if (headerBadge) {
-        headerBadge.textContent = `${totalCount} ${isVideoTab ? 'Video' : 'Image'}${totalCount !== 1 ? 's' : ''}`;
+        headerBadge.textContent = isAsciiTab
+          ? `${totalCount} ASCII Sources`
+          : `${totalCount} ${isVideoTab ? 'Video' : 'Image'}${totalCount !== 1 ? 's' : ''}`;
       }
 
       const builtInHtml = builtInKeys.map((name) => {
@@ -1901,16 +2131,17 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
       const savedHtml = savedItems.map((item) => {
         const resolvedUrl = resolveMediaUrl(item.url);
-        const isSelected = isVideoTab
+        const itemIsVideo = item._kind === 'video';
+        const isSelected = itemIsVideo
           ? isSameMediaUrl(curSt.customVideo, item.url)
           : isSameMediaUrl(curSt.customWp, item.url);
-        const displayName = item.name || deriveMediaName(item.url, isVideoTab ? 'Saved Video' : 'Saved Image');
+        const displayName = item.name || deriveMediaName(item.url, itemIsVideo ? 'Saved Video' : 'Saved Image');
         const deleteBtnHtml = `
-          <button type="button" class="agy-saved-delete-btn" data-url="${escapeHtml(item.url)}" title="Remove from library" style="position: absolute; top: 8px; right: 8px; z-index: 4; width: 24px; height: 24px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(10, 12, 18, 0.72); color: #fca5a5; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color 0.15s ease, border-color 0.15s ease;">
+          <button type="button" class="agy-saved-delete-btn" data-url="${escapeHtml(item.url)}" data-kind="${itemIsVideo ? 'video' : 'image'}" title="Remove from library" style="position: absolute; top: 8px; right: 8px; z-index: 4; width: 24px; height: 24px; border-radius: 9999px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(10, 12, 18, 0.72); color: #fca5a5; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background-color 0.15s ease, border-color 0.15s ease;">
             <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
           </button>
         `;
-        const previewInner = isVideoTab
+        const previewInner = itemIsVideo
           ? `
             <video class="agy-saved-vid-thumb" src="${escapeHtml(resolvedUrl)}#t=0.5" muted loop playsinline preload="metadata" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;"></video>
             <div style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.12), rgba(14,12,12,0.86)); pointer-events: none;"></div>
@@ -1922,14 +2153,14 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           `;
 
         return `
-          <div class="agy-saved-media-card" data-url="${escapeHtml(item.url)}" data-kind="${isVideoTab ? 'video' : 'image'}" style="border-radius: 12px; border: ${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)'}; background: rgba(14, 12, 12, 0.82); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: border-color 0.15s ease;">
+          <div class="agy-saved-media-card" data-url="${escapeHtml(item.url)}" data-kind="${itemIsVideo ? 'video' : 'image'}" style="border-radius: 12px; border: ${isSelected ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)'}; background: rgba(14, 12, 12, 0.82); overflow: hidden; cursor: pointer; display: flex; flex-direction: column; transition: border-color 0.15s ease;">
             <div style="height: 68px; width: 100%; position: relative; display: flex; align-items: flex-end; padding: 8px 14px; background: rgba(18, 20, 28, 0.9);">
               ${previewInner}
               ${deleteBtnHtml}
               <span style="position: relative; z-index: 3; font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.85); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;">${escapeHtml(displayName)}</span>
             </div>
             <div style="padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;">
-              <span style="font-size: 12px; color: #a1a1aa;">${isVideoTab ? 'Saved Video' : 'Saved Image'}</span>
+              <span style="font-size: 12px; color: #a1a1aa;">${itemIsVideo ? 'Saved Video' : 'Saved Image'}</span>
               <div class="agy-card-check-slot">${isSelected ? CHECK_SVG : ''}</div>
             </div>
           </div>
@@ -1937,8 +2168,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       }).join('');
 
       host.innerHTML = `
-        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets — ${isVideoTab ? 'Live Video' : 'Static Image'} (${totalCount})</div>
-        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isVideoTab ? 'Built-in live wallpapers & all video backgrounds you have uploaded.' : 'Built-in static presets & all image wallpapers you have uploaded.'}</div>
+        <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">Theme Presets — ${isAsciiTab ? 'ASCII Media Sources' : (isVideoTab ? 'Live Video' : 'Static Image')} (${totalCount})</div>
+        <div style="font-size: 12.5px; color: #a1a1aa; margin-bottom: 14px;">${isAsciiTab ? 'Select any preset or uploaded media to convert into live colored ASCII art (keeps ASCII mode active).' : (isVideoTab ? 'Built-in live wallpapers & all video backgrounds you have uploaded.' : 'Built-in static presets & all image wallpapers you have uploaded.')}</div>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
           ${builtInHtml}
           ${savedHtml}
@@ -1948,7 +2179,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       host.querySelectorAll('.agy-preset-card').forEach((card) => {
         card.addEventListener('click', () => {
           const name = card.dataset.name;
-          if (isVideoTab) {
+          if (isAsciiTab) {
+            applyTheme({ themeEnabled: true, themeName: name, bubbleName: name, customVideo: '', customWp: '', wpMode: 'ascii', wpEnabled: true });
+          } else if (isVideoTab) {
             applyTheme({ themeEnabled: true, themeName: name, bubbleName: name, customVideo: '', wpMode: 'video', wpEnabled: true });
           } else {
             applyTheme({ themeEnabled: true, themeName: name, bubbleName: name, customWp: '', wpMode: 'image', wpEnabled: true });
@@ -1983,7 +2216,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           const url = card.dataset.url || '';
           const kind = card.dataset.kind || 'image';
           if (!url) return;
-          if (kind === 'video') {
+          if (isAsciiTab) {
+            if (kind === 'video') {
+              applyTheme({ themeEnabled: true, wpMode: 'ascii', asciiSource: 'media', customVideo: url, customWp: '', wpEnabled: true });
+            } else {
+              applyTheme({ themeEnabled: true, wpMode: 'ascii', asciiSource: 'media', customWp: url, customVideo: '', wpEnabled: true });
+            }
+            if (asciiSourceSel) asciiSourceSel.value = 'media';
+            syncModeButtons('ascii');
+            if (uploadStatus) uploadStatus.textContent = '';
+          } else if (kind === 'video') {
             applyTheme({ themeEnabled: true, wpMode: 'video', customVideo: url, wpEnabled: true });
             syncModeButtons('video');
             if (uploadStatus) uploadStatus.textContent = '';
@@ -1994,7 +2236,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           }
           if (wpToggle) wpToggle.checked = true;
           renderPresetsSection();
-          triggerRevealOnReady(kind);
+          if (!isAsciiTab) triggerRevealOnReady(kind);
         });
       });
 
@@ -2013,8 +2255,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
           e.stopPropagation();
           e.preventDefault();
           const url = btn.dataset.url || '';
+          const kind = btn.dataset.kind || (isVideoTab ? 'video' : 'image');
           if (!url) return;
-          deleteSavedMediaItem(isVideoTab ? 'video' : 'image', url);
+          deleteSavedMediaItem(kind, url);
         });
       });
     }
