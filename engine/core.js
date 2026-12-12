@@ -3631,7 +3631,20 @@
   }
 
   function injectMainSidebarButton() {
-    if (document.getElementById('agy-custom-theme-sidebar-btn')) return;
+    const existing = document.getElementById('agy-custom-theme-sidebar-btn');
+    if (existing) {
+      const ep = existing.parentElement;
+      if (ep) {
+        const ecs = getComputedStyle(ep);
+        if (ecs.display.includes('flex') && (ecs.flexDirection === 'row' || ecs.flexDirection === 'row-reverse')) {
+          existing.remove();
+        } else {
+          return;
+        }
+      } else {
+        return;
+      }
+    }
 
     const anchorLabels = ['Customizations', 'Plugins', 'Automations', 'New Conversation'];
     const findAnchorSpan = (root) => {
@@ -3673,7 +3686,19 @@
       <span id="agy-sidebar-power-pill" role="switch" aria-checked="true" title="Toggle Custom Theme ON/OFF" style="font-size:10px; font-weight:700; letter-spacing:0.05em; padding:1.5px 7px; border-radius:9999px; cursor:pointer; flex-shrink:0; transition:all 0.15s ease;">ON</span>
     `;
 
-    row.parentNode.insertBefore(btn, row.nextSibling);
+    let insertRow = row;
+    let guard = 0;
+    while (insertRow && insertRow.parentElement && insertRow.parentElement !== navRoot && guard < 4) {
+      const pcs = getComputedStyle(insertRow.parentElement);
+      if (pcs.display.includes('flex') && (pcs.flexDirection === 'row' || pcs.flexDirection === 'row-reverse')) {
+        insertRow = insertRow.parentElement;
+        guard++;
+      } else {
+        break;
+      }
+    }
+    if (!insertRow || !insertRow.parentNode) return;
+    insertRow.parentNode.insertBefore(btn, insertRow.nextSibling);
 
     const pill = btn.querySelector('#agy-sidebar-power-pill');
     if (pill) {
