@@ -263,6 +263,59 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         #agy-theme-scroll-container .agy-set-row:last-child {
           padding-bottom: 2px;
         }
+        #agy-theme-scroll-container .agy-sec-label {
+          font-size: 11px;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.06em;
+          color: #64748b;
+          margin: 18px 0 8px 2px;
+        }
+        #agy-theme-scroll-container .agy-seg {
+          display: inline-flex;
+          border-radius: 7px;
+          overflow: hidden;
+          border: 1px solid ${mainTheme.borderColor};
+          background: rgba(0, 0, 0, 0.24);
+          flex-shrink: 0;
+        }
+        #agy-theme-scroll-container .agy-seg-btn {
+          padding: 4px 10px;
+          font-size: 11.5px;
+          cursor: pointer;
+          border: none;
+          border-left: 1px solid ${mainTheme.borderColor};
+          background: transparent;
+          color: #94a3b8;
+          font-weight: 400;
+          transition: background 120ms ease, color 120ms ease;
+        }
+        #agy-theme-scroll-container .agy-seg-btn:first-child {
+          border-left: none;
+        }
+        #agy-theme-scroll-container .agy-seg-btn:hover {
+          color: #e2e8f0;
+        }
+        #agy-theme-scroll-container .agy-seg-btn.active {
+          background: rgba(255, 255, 255, 0.16);
+          color: #ffffff;
+          font-weight: 600;
+        }
+        #agy-theme-scroll-container .agy-btn-subtle {
+          padding: 4px 11px;
+          border-radius: 7px;
+          background: rgba(255, 255, 255, 0.07);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          color: #e2e8f0;
+          font-size: 11.5px;
+          cursor: pointer;
+          white-space: nowrap;
+          transition: background 120ms ease, border-color 120ms ease;
+        }
+        #agy-theme-scroll-container .agy-btn-subtle:hover {
+          background: rgba(255, 255, 255, 0.13);
+          border-color: rgba(255, 255, 255, 0.24);
+        }
         @keyframes agyPrevZoom {
           0%, 100% { transform: scale3d(1.06, 1.06, 1); }
           50% { transform: scale3d(1, 1, 1); }
@@ -403,57 +456,68 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               </div>
             </div>
           </div>
-          <div id="agy-ascii-settings-card" class="agy-studio-card" style="display: ${st.wpMode === 'ascii' ? 'block' : 'none'}; margin-bottom: 16px;">
-            <div class="agy-set-row">
-              <div>
-                <div style="font-size: 13px; font-weight: 600; color: #f8fafc;">ASCII Source</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Convert active video/image live or pick a generative ASCII scene.</div>
+          <div id="agy-ascii-settings-card" style="display: ${st.wpMode === 'ascii' ? 'block' : 'none'}; margin-bottom: 18px;">
+            <div class="agy-sec-label" style="margin-top: 4px;">ASCII Backdrop Engine</div>
+            <div class="agy-studio-card" style="margin-bottom: 0;">
+              <div class="agy-set-row">
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">ASCII Animation</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Keep real-time ASCII frames animating or freeze on the current frame.</div>
+                </div>
+                <input id="agy-ascii-motion-sw" class="agy-sw" type="checkbox" ${!st.asciiPaused ? 'checked' : ''} />
               </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <select id="agy-ascii-source" style="background: rgba(10,16,34,0.88); color: #f1f5f9; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 4px 10px; font-size: 11.5px; cursor: pointer;">
+              <div class="agy-set-row">
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">ASCII Source</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Convert active video/image live or pick a generative ASCII scene.</div>
+                </div>
+                <select id="agy-ascii-source" style="background: rgba(10,16,34,0.88); color: #f1f5f9; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 5px 10px; font-size: 11.5px; cursor: pointer; min-width: 190px;">
                   ${(ASCII_SCENES || []).map(sc => `<option value="${escapeHtml(sc.id)}" ${st.asciiSource === sc.id ? 'selected' : ''}>${escapeHtml(sc.name)}</option>`).join('')}
                 </select>
-                <button id="agy-ascii-pause-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.07); border: 1px solid ${mainTheme.borderColor}; color: #e2e8f0; font-size: 11.5px; cursor: pointer; white-space: nowrap;">${st.asciiPaused ? '▶ Play' : '⏸ Pause'}</button>
               </div>
-            </div>
-            <div class="agy-set-row">
-              <div>
-                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Glyph Style</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Character ramp used to render luminance detail.</div>
-              </div>
-              <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
-                ${[['ascii', 'ASCII'], ['blocks', 'Blocks'], ['braille', 'Braille'], ['katakana', 'Katakana']].map(([id, label], idx) => `
-                  <button type="button" class="agy-ascii-glyph-btn" data-val="${id}" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.asciiGlyph === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.asciiGlyph === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.asciiGlyph === id ? '600' : '400'};">${label}</button>
-                `).join('')}
-              </div>
-            </div>
-            <div class="agy-set-row">
-              <div>
-                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Grid Density &amp; Color</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Balance character crispness with color palette.</div>
-              </div>
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
-                  ${[['fine', 'Fine'], ['normal', 'Normal'], ['chunky', 'Chunky']].map(([id, label], idx) => `
-                    <button type="button" class="agy-ascii-density-btn" data-val="${id}" style="padding: 3px 8px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.asciiDensity === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.asciiDensity === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.asciiDensity === id ? '600' : '400'};">${label}</button>
-                  `).join('')}
+              <div class="agy-set-row">
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Glyph Style</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Character ramp used to render luminance detail.</div>
                 </div>
-                <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
-                  ${[['original', 'Original'], ['theme', 'Theme Tint'], ['matrix', 'Matrix']].map(([id, label], idx) => `
-                    <button type="button" class="agy-ascii-color-btn" data-val="${id}" style="padding: 3px 8px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.asciiColor === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.asciiColor === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.asciiColor === id ? '600' : '400'};">${label}</button>
+                <div class="agy-seg">
+                  ${[['ascii', 'ASCII'], ['blocks', 'Blocks'], ['braille', 'Braille'], ['katakana', 'Katakana']].map(([id, label]) => `
+                    <button type="button" class="agy-seg-btn agy-ascii-glyph-btn ${st.asciiGlyph === id ? 'active' : ''}" data-val="${id}">${label}</button>
                   `).join('')}
                 </div>
               </div>
-            </div>
-            <div class="agy-set-row">
-              <div>
-                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">ASCII Intensity</div>
-                <div style="font-size: 11.5px; color: #94a3b8;">Opacity of the ASCII canvas layer. Tip: <code style="font-size: 11px; color: #93c5fd;">/theme ascii</code> or <code style="font-size: 11px; color: #93c5fd;">Ctrl+Alt+W</code>.</div>
+              <div class="agy-set-row">
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Grid Density</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Adjust character cell size for finer detail or retro chunkiness.</div>
+                </div>
+                <div class="agy-seg">
+                  ${[['fine', 'Fine'], ['normal', 'Normal'], ['chunky', 'Chunky']].map(([id, label]) => `
+                    <button type="button" class="agy-seg-btn agy-ascii-density-btn ${st.asciiDensity === id ? 'active' : ''}" data-val="${id}">${label}</button>
+                  `).join('')}
+                </div>
               </div>
-              <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #94a3b8;">
-                <input id="agy-ascii-intensity" type="range" min="20" max="100" value="${st.asciiIntensity}" style="width: 110px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
-                <span id="agy-ascii-intensity-val" style="min-width: 34px; text-align: right; color: #e2e8f0;">${st.asciiIntensity}%</span>
-              </label>
+              <div class="agy-set-row">
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Color Mode</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Preserve original video/scene colors, match theme accent, or Matrix green.</div>
+                </div>
+                <div class="agy-seg">
+                  ${[['original', 'Original'], ['theme', 'Theme Tint'], ['matrix', 'Matrix']].map(([id, label]) => `
+                    <button type="button" class="agy-seg-btn agy-ascii-color-btn ${st.asciiColor === id ? 'active' : ''}" data-val="${id}">${label}</button>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="agy-set-row">
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">ASCII Intensity</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Opacity of the ASCII canvas layer. Tip: <code style="font-size: 11px; color: #93c5fd;">/theme ascii</code> or <code style="font-size: 11px; color: #93c5fd;">Ctrl+Alt+W</code>.</div>
+                </div>
+                <label style="display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #94a3b8;">
+                  <input id="agy-ascii-intensity" type="range" min="20" max="100" value="${st.asciiIntensity}" style="width: 110px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                  <span id="agy-ascii-intensity-val" style="min-width: 34px; text-align: right; color: #e2e8f0;">${st.asciiIntensity}%</span>
+                </label>
+              </div>
             </div>
           </div>
           <div id="agy-presets-section"></div>
@@ -620,22 +684,26 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
         <!-- TAB 3: PIXEL COMPANION -->
         <div class="agy-tab-pane" data-agy-pane="mascot" style="display: none;">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">
-            <div>
-              <div class="agy-pane-h1">Pixel Companion</div>
-              <div class="agy-pane-sub" style="margin-bottom: 0;">1,000 pixel-art companions across 81 folders (75 anime series + 6 collections). Loaded per-folder for zero lag.</div>
-            </div>
-            <button id="agy-mascot-off-btn" type="button" style="padding: 5px 11px; border-radius: 7px; border: 1px solid ${(!st.prismMascot || st.prismMascotType === 'off') ? '#ef4444' : 'rgba(255,255,255,0.14)'}; background: ${(!st.prismMascot || st.prismMascotType === 'off') ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.05)'}; color: ${(!st.prismMascot || st.prismMascotType === 'off') ? '#fca5a5' : '#cbd5e1'}; font-size: 11.5px; cursor: pointer;">${(!st.prismMascot || st.prismMascotType === 'off') ? 'Companion: OFF' : 'Turn Off Companion'}</button>
-          </div>
+          <div class="agy-pane-h1">Pixel Companion</div>
+          <div class="agy-pane-sub">1,000 pixel-art companions across 81 folders (75 anime series + 6 collections). Loaded per-folder for zero lag.</div>
 
           <div class="agy-studio-card">
-            <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap;">
-              <button id="agy-mascot-folders-btn" type="button" style="padding: 6px 10px; border-radius: 7px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); color: #e2e8f0; font-size: 11.5px; cursor: pointer; white-space: nowrap;">📁 Folders</button>
-              <select id="agy-mascot-folder-select" style="padding: 6px 10px; border-radius: 7px; background: rgba(2,6,23,0.75); border: 1px solid rgba(255,255,255,0.14); color: #f8fafc; font-size: 12px; outline: none; max-width: 240px;"></select>
-              <input id="agy-mascot-search" type="text" placeholder="Search character or anime..." style="flex: 1; min-width: 170px; padding: 6px 10px; border-radius: 7px; background: rgba(2,6,23,0.62); border: 1px solid rgba(255,255,255,0.12); color: #f8fafc; font-size: 12px; outline: none;" />
-              <span id="agy-mascot-count" style="font-size: 11px; color: #94a3b8; white-space: nowrap;"></span>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Enable Pixel Companion</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Show an interactive pixel character on top of the chat composer.</div>
+              </div>
+              <input id="agy-mascot-enable-sw" class="agy-sw" type="checkbox" ${(st.prismMascot && st.prismMascotType !== 'off') ? 'checked' : ''} />
             </div>
-            <div id="agy-mascot-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px;"></div>
+            <div id="agy-mascot-browser-wrap" style="padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.06); transition: opacity 160ms ease; opacity: ${(st.prismMascot && st.prismMascotType !== 'off') ? '1' : '0.45'};">
+              <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap;">
+                <button id="agy-mascot-folders-btn" type="button" class="agy-btn-subtle">📁 Folders</button>
+                <select id="agy-mascot-folder-select" style="padding: 5px 10px; border-radius: 7px; background: rgba(2,6,23,0.75); border: 1px solid rgba(255,255,255,0.14); color: #f8fafc; font-size: 12px; outline: none; max-width: 240px;"></select>
+                <input id="agy-mascot-search" type="text" placeholder="Search character or anime..." style="flex: 1; min-width: 170px; padding: 5px 10px; border-radius: 7px; background: rgba(2,6,23,0.62); border: 1px solid rgba(255,255,255,0.12); color: #f8fafc; font-size: 12px; outline: none;" />
+                <span id="agy-mascot-count" style="font-size: 11px; color: #94a3b8; white-space: nowrap;"></span>
+              </div>
+              <div id="agy-mascot-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 9px;"></div>
+            </div>
           </div>
         </div>
 
@@ -697,33 +765,33 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
             </div>
           </div>
           <div id="agy-custom-vg-box" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
-            <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
+            <div id="agy-voice-card-wrap" class="agy-studio-card" style="margin-bottom: 0; gap: 10px; transition: opacity 160ms ease; opacity: ${st.taskVoiceEnabled ? '1' : '0.48'};">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Task Completion Voice (Random)</span>
+                <span style="font-size: 13px; font-weight: 600; color: #f8fafc;">Voice Library</span>
                 <div style="display: flex; align-items: center; gap: 6px;">
-                  <button id="agy-task-voice-test" type="button" title="Preview random voice" style="padding: 4px 8px; border-radius: 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); color: #e4e4e7; font-size: 11.5px; cursor: pointer;">🎲 Test</button>
-                  <label style="padding: 4px 9px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer; white-space: nowrap;">
+                  <button id="agy-task-voice-test" type="button" class="agy-btn-subtle" title="Preview random voice">🎲 Test</button>
+                  <label class="agy-btn-subtle" style="cursor: pointer;">
                     Add Voice
                     <input id="agy-task-voice-upload" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac" style="display: none;" />
                   </label>
                 </div>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 11.5px; color: #a1a1aa;">Volume</span>
-                <input id="agy-task-voice-vol" type="range" min="0" max="100" value="${st.taskVoiceVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
-                <span id="agy-task-voice-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #d4d4d8;">${st.taskVoiceVol}%</span>
+                <span style="font-size: 11.5px; color: #94a3b8;">Volume</span>
+                <input id="agy-task-voice-vol" type="range" min="0" max="100" value="${st.taskVoiceVol}" style="flex: 1; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                <span id="agy-task-voice-vol-val" style="min-width: 34px; text-align: right; font-size: 11.5px; color: #e2e8f0;">${st.taskVoiceVol}%</span>
               </div>
               <div id="agy-task-voice-list" style="display: flex; flex-direction: column; gap: 5px; max-height: 112px; overflow-y: auto;"></div>
-              <div style="font-size: 11px; color: #71717a;">Audio is created only when a task completes and disposed immediately (0 MB RAM when idle).</div>
+              <div style="font-size: 11px; color: #64748b;">Audio is created only on task completion and disposed immediately (0 MB idle RAM).</div>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 8px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 12px;">
+            <div id="agy-greeting-card-wrap" class="agy-studio-card" style="margin-bottom: 0; gap: 10px; transition: opacity 160ms ease; opacity: ${st.tawaGreeting ? '1' : '0.48'};">
               <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                <span style="font-size: 12.5px; font-weight: 600; color: #f4f4f5;">Custom Greetings (one per line)</span>
+                <span style="font-size: 13px; font-weight: 600; color: #f8fafc;">Custom Greetings</span>
                 <span id="agy-greeting-msg" style="font-size: 11px; color: #93c5fd;"></span>
               </div>
-              <textarea id="agy-greeting-lines" rows="4" placeholder="Enter your custom greetings (one per line)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.38); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
+              <textarea id="agy-greeting-lines" rows="4" placeholder="Enter your custom greetings (one per line)..." style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.34); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 7px; padding: 7px 9px; font-size: 12px; resize: vertical; line-height: 1.45;">${escapeHtml((st.customGreetings || []).join('\n'))}</textarea>
               <div style="display: flex; justify-content: flex-end; gap: 8px;">
-                <button id="agy-greeting-reset" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Clear All</button>
+                <button id="agy-greeting-reset" type="button" class="agy-btn-subtle">Clear All</button>
                 <button id="agy-greeting-save" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer;">Save Greetings</button>
               </div>
             </div>
@@ -734,15 +802,16 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         <div class="agy-tab-pane" data-agy-pane="chat" style="display: none;">
           <div class="agy-pane-h1">Chat &amp; Avatars</div>
           <div class="agy-pane-sub">Customize chat layout, user &amp; agent avatars, chat bubble frames, and input box style.</div>
-          <div class="agy-studio-card" style="margin-bottom: 18px;">
+          <div class="agy-sec-label" style="margin-top: 2px;">Chat Layout</div>
+          <div class="agy-studio-card">
             <div class="agy-set-row">
               <div>
                 <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Chat Width</div>
                 <div style="font-size: 11.5px; color: #94a3b8;">Adjust maximum reading width of the conversation column.</div>
               </div>
-              <div style="display: inline-flex; border-radius: 7px; overflow: hidden; border: 1px solid ${mainTheme.borderColor}; background: rgba(0,0,0,0.22);">
-                ${[['compact', 'Compact'], ['default', 'Default'], ['wide', 'Wide'], ['full', 'Full']].map(([id, label], idx) => `
-                  <button type="button" class="agy-chat-width-btn" data-val="${id}" style="padding: 3px 9px; font-size: 11px; cursor: pointer; border: none; ${idx > 0 ? `border-left: 1px solid ${mainTheme.borderColor};` : ''} background: ${st.chatWidth === id ? 'rgba(255,255,255,0.16)' : 'transparent'}; color: ${st.chatWidth === id ? '#ffffff' : '#94a3b8'}; font-weight: ${st.chatWidth === id ? '600' : '400'};">${label}</button>
+              <div class="agy-seg">
+                ${[['compact', 'Compact'], ['default', 'Default'], ['wide', 'Wide'], ['full', 'Full']].map(([id, label]) => `
+                  <button type="button" class="agy-seg-btn agy-chat-width-btn ${st.chatWidth === id ? 'active' : ''}" data-val="${id}">${label}</button>
                 `).join('')}
               </div>
             </div>
@@ -764,44 +833,58 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <input id="agy-clean-start-toggle" class="agy-sw" type="checkbox" ${st.cleanStart ? 'checked' : ''} />
             </div>
           </div>
-        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
-          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-            <div>
-              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Chat Avatars (User & AI Agent)</div>
-              <div style="font-size: 12px; color: #a1a1aa;">Profile badges rendered beside chat messages (auto-compressed WebP).</div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <div id="agy-user-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${effUserAv ? `url('${effUserAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effUserAv ? '' : 'U'}</div>
-                <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                  User
+
+          <div class="agy-sec-label">Chat Avatars</div>
+          <div class="agy-studio-card" style="margin-bottom: 22px;">
+            <div class="agy-set-row">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div id="agy-user-av-preview" style="width: 32px; height: 32px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${effUserAv ? `url('${effUserAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #94a3b8; flex-shrink: 0;">${effUserAv ? '' : 'U'}</div>
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">User Avatar</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Badge rendered beside your messages (auto-compressed WebP).</div>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <label class="agy-btn-subtle" style="cursor: pointer;">
+                  Upload
                   <input id="agy-user-av-upload" type="file" accept="image/*" style="display: none;" />
                 </label>
-                <button id="agy-user-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Off</button>
+                <input id="agy-user-av-sw" class="agy-sw" type="checkbox" ${st.userAvatar !== 'none' ? 'checked' : ''} />
               </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <div id="agy-agent-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${effAgentAv ? `url('${effAgentAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effAgentAv ? '' : 'AI'}</div>
-                <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
-                  Agent
+            </div>
+            <div class="agy-set-row">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div id="agy-agent-av-preview" style="width: 32px; height: 32px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${effAgentAv ? `url('${effAgentAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #94a3b8; flex-shrink: 0;">${effAgentAv ? '' : 'AI'}</div>
+                <div>
+                  <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Agent Avatar</div>
+                  <div style="font-size: 11.5px; color: #94a3b8;">Badge rendered beside AI responses (auto-compressed WebP).</div>
+                </div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <label class="agy-btn-subtle" style="cursor: pointer;">
+                  Upload
                   <input id="agy-agent-av-upload" type="file" accept="image/*" style="display: none;" />
                 </label>
-                <button id="agy-agent-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Off</button>
+                <input id="agy-agent-av-sw" class="agy-sw" type="checkbox" ${st.agentAvatar !== 'none' ? 'checked' : ''} />
+              </div>
+            </div>
+            <div class="agy-set-row">
+              <div>
+                <div style="font-size: 13px; font-weight: 500; color: #f8fafc;">Avatar Size &amp; Shape</div>
+                <div style="font-size: 11.5px; color: #94a3b8;">Adjust badge diameter and corner roundness.</div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                  Size <input id="agy-av-size" type="range" min="22" max="52" value="${st.avatarSize}" style="width: 82px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                  <span id="agy-av-size-val" style="min-width: 30px; text-align: right; color: #e2e8f0;">${st.avatarSize}px</span>
+                </label>
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #94a3b8;">
+                  Radius <input id="agy-av-rad" type="range" min="0" max="50" value="${st.avatarRadius}" style="width: 72px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 4px;" />
+                  <span id="agy-av-rad-val" style="min-width: 30px; text-align: right; color: #e2e8f0;">${st.avatarRadius}%</span>
+                </label>
               </div>
             </div>
           </div>
-          <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.07);">
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a1a1aa;">
-              Size
-              <input id="agy-av-size" type="range" min="22" max="52" value="${st.avatarSize}" style="width: 100px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
-              <span id="agy-av-size-val" style="min-width: 34px;">${st.avatarSize}px</span>
-            </label>
-            <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a1a1aa;">
-              Corner Radius
-              <input id="agy-av-rad" type="range" min="0" max="50" value="${st.avatarRadius}" style="width: 100px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
-              <span id="agy-av-rad-val" style="min-width: 34px;">${st.avatarRadius}%</span>
-            </label>
-          </div>
-        </div>
 
         <div style="margin-bottom: 28px;">
           <div style="font-size: 15px; font-weight: 600; color: #ffffff; margin-bottom: 4px;">User Chat Bubble</div>
@@ -1016,15 +1099,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     // Wire ASCII backdrop controls
     const asciiSourceSel = container.querySelector('#agy-ascii-source');
-    const asciiPauseBtn = container.querySelector('#agy-ascii-pause-btn');
+    const asciiMotionSw = container.querySelector('#agy-ascii-motion-sw');
     const asciiIntSlider = container.querySelector('#agy-ascii-intensity');
     const asciiIntVal = container.querySelector('#agy-ascii-intensity-val');
     function syncSegmentedBtns(selector, activeVal) {
       container.querySelectorAll(selector).forEach((b) => {
-        const isSel = b.dataset.val === activeVal;
-        b.style.background = isSel ? 'rgba(255,255,255,0.18)' : 'transparent';
-        b.style.color = isSel ? '#ffffff' : '#94a3b8';
-        b.style.fontWeight = isSel ? '600' : '400';
+        b.classList.toggle('active', b.dataset.val === activeVal);
       });
     }
     if (asciiSourceSel) {
@@ -1032,11 +1112,9 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         applyTheme({ asciiSource: String(e.target.value || 'media'), wpMode: 'ascii', wpEnabled: true });
       });
     }
-    if (asciiPauseBtn) {
-      asciiPauseBtn.addEventListener('click', () => {
-        const nextPaused = !getState().asciiPaused;
-        applyTheme({ asciiPaused: nextPaused });
-        asciiPauseBtn.textContent = nextPaused ? '▶ Play' : '⏸ Pause';
+    if (asciiMotionSw) {
+      asciiMotionSw.addEventListener('change', (e) => {
+        applyTheme({ asciiPaused: !e.target.checked });
       });
     }
     container.querySelectorAll('.agy-ascii-glyph-btn').forEach((btn) => {
@@ -1105,9 +1183,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
     const greetingToggle = container.querySelector('#agy-greeting-toggle');
+    const greetingCardWrap = container.querySelector('#agy-greeting-card-wrap');
     if (greetingToggle) {
       greetingToggle.addEventListener('change', (e) => {
-        applyTheme({ tawaGreeting: e.target.checked });
+        const on = Boolean(e.target.checked);
+        if (greetingCardWrap) greetingCardWrap.style.opacity = on ? '1' : '0.48';
+        applyTheme({ tawaGreeting: on });
       });
     }
     function closeHostModalsForPreview() {
@@ -1298,10 +1379,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
 
     const userAvUpload = container.querySelector('#agy-user-av-upload');
     const userAvPreview = container.querySelector('#agy-user-av-preview');
-    const userAvClear = container.querySelector('#agy-user-av-clear');
+    const userAvSw = container.querySelector('#agy-user-av-sw');
     const agentAvUpload = container.querySelector('#agy-agent-av-upload');
     const agentAvPreview = container.querySelector('#agy-agent-av-preview');
-    const agentAvClear = container.querySelector('#agy-agent-av-clear');
+    const agentAvSw = container.querySelector('#agy-agent-av-sw');
 
     function syncAvPreview(el, url, fallbackText) {
       if (!el) return;
@@ -1323,13 +1404,21 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         compressAvatarFile(file, (dataUrl) => {
           applyTheme({ userAvatar: dataUrl });
           syncAvPreview(userAvPreview, dataUrl, 'U');
+          if (userAvSw) userAvSw.checked = true;
         });
       });
     }
-    if (userAvClear) {
-      userAvClear.addEventListener('click', () => {
-        applyTheme({ userAvatar: 'none' });
-        syncAvPreview(userAvPreview, '', 'U');
+    if (userAvSw) {
+      userAvSw.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        const curTh = THEMES[getState().themeName] || mainTheme;
+        if (on) {
+          applyTheme({ userAvatar: '' });
+          syncAvPreview(userAvPreview, resolveMediaUrl(curTh.userAvatar || ''), 'U');
+        } else {
+          applyTheme({ userAvatar: 'none' });
+          syncAvPreview(userAvPreview, '', 'U');
+        }
       });
     }
     if (agentAvUpload) {
@@ -1339,13 +1428,21 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         compressAvatarFile(file, (dataUrl) => {
           applyTheme({ agentAvatar: dataUrl });
           syncAvPreview(agentAvPreview, dataUrl, 'AI');
+          if (agentAvSw) agentAvSw.checked = true;
         });
       });
     }
-    if (agentAvClear) {
-      agentAvClear.addEventListener('click', () => {
-        applyTheme({ agentAvatar: 'none' });
-        syncAvPreview(agentAvPreview, '', 'AI');
+    if (agentAvSw) {
+      agentAvSw.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        const curTh = THEMES[getState().themeName] || mainTheme;
+        if (on) {
+          applyTheme({ agentAvatar: '' });
+          syncAvPreview(agentAvPreview, resolveMediaUrl(curTh.agentAvatar || ''), 'AI');
+        } else {
+          applyTheme({ agentAvatar: 'none' });
+          syncAvPreview(agentAvPreview, '', 'AI');
+        }
       });
     }
 
@@ -1525,7 +1622,7 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
       syncModeButtons(defMode);
       if (asciiSourceSel) asciiSourceSel.value = 'media';
-      if (asciiPauseBtn) asciiPauseBtn.textContent = '⏸ Pause';
+      if (asciiMotionSw) asciiMotionSw.checked = true;
       if (asciiIntSlider) asciiIntSlider.value = 85;
       if (asciiIntVal) asciiIntVal.textContent = '85%';
       syncSegmentedBtns('.agy-ascii-glyph-btn', 'ascii');
@@ -1535,6 +1632,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       if (chatFontSlider) chatFontSlider.value = 14;
       if (chatFontVal) chatFontVal.textContent = '14px';
       if (cleanStartToggle) cleanStartToggle.checked = false;
+      if (userAvSw) userAvSw.checked = true;
+      if (agentAvSw) agentAvSw.checked = true;
+      if (mascotEnableSw) mascotEnableSw.checked = true;
+      if (mascotBrowserWrap) mascotBrowserWrap.style.opacity = '1';
       if (bootToggle) bootToggle.checked = true;
       if (sketchToggle) sketchToggle.checked = true;
       if (greetingToggle) greetingToggle.checked = true;
@@ -1593,7 +1694,8 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const mascotCountEl = container.querySelector('#agy-mascot-count');
     const mascotFolderSelect = container.querySelector('#agy-mascot-folder-select');
     const mascotFoldersBtn = container.querySelector('#agy-mascot-folders-btn');
-    const mascotOffBtn = container.querySelector('#agy-mascot-off-btn');
+    const mascotEnableSw = container.querySelector('#agy-mascot-enable-sw');
+    const mascotBrowserWrap = container.querySelector('#agy-mascot-browser-wrap');
 
     let packManifest = window.__AGY_COMPANION_MANIFEST__ || { folders: [], items: [] };
     let mascotViewMode = 'folder'; // 'folders' | 'folder'
@@ -1610,13 +1712,10 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
     const PAGE_SIZE = 36;
 
     function syncOffButton() {
-      if (!mascotOffBtn) return;
       const cur = getState();
-      const isOff = !cur.prismMascot || cur.prismMascotType === 'off';
-      mascotOffBtn.style.border = `1px solid ${isOff ? '#ef4444' : 'rgba(255,255,255,0.14)'}`;
-      mascotOffBtn.style.background = isOff ? 'rgba(239,68,68,0.18)' : 'rgba(255,255,255,0.05)';
-      mascotOffBtn.style.color = isOff ? '#fca5a5' : '#cbd5e1';
-      mascotOffBtn.textContent = isOff ? 'Companion: OFF' : 'Turn Off Companion';
+      const isOn = Boolean(cur.prismMascot && cur.prismMascotType !== 'off');
+      if (mascotEnableSw) mascotEnableSw.checked = isOn;
+      if (mascotBrowserWrap) mascotBrowserWrap.style.opacity = isOn ? '1' : '0.45';
     }
 
     function populateFolderSelect() {
@@ -1755,12 +1854,13 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         renderMascotGrid();
       });
     }
-    if (mascotOffBtn) {
-      mascotOffBtn.addEventListener('click', () => {
-        const cur = getState();
-        const isOff = !cur.prismMascot || cur.prismMascotType === 'off';
-        if (isOff) {
-          applyTheme({ prismMascot: true, prismMascotType: 'pack_bocchi-the-rock__ryo-yamada' });
+    if (mascotEnableSw) {
+      mascotEnableSw.addEventListener('change', (e) => {
+        const on = Boolean(e.target.checked);
+        if (on) {
+          const cur = getState();
+          const nextType = (cur.prismMascotType && cur.prismMascotType !== 'off') ? cur.prismMascotType : 'pack_bocchi-the-rock__ryo-yamada';
+          applyTheme({ prismMascot: true, prismMascotType: nextType });
         } else {
           applyTheme({ prismMascot: false, prismMascotType: 'off' });
         }
@@ -1950,9 +2050,12 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
       });
     }
 
+    const voiceCardWrap = container.querySelector('#agy-voice-card-wrap');
     if (taskVoiceToggle) {
       taskVoiceToggle.addEventListener('change', (e) => {
-        applyTheme({ taskVoiceEnabled: e.target.checked });
+        const on = Boolean(e.target.checked);
+        if (voiceCardWrap) voiceCardWrap.style.opacity = on ? '1' : '0.48';
+        applyTheme({ taskVoiceEnabled: on });
       });
     }
     if (taskVoiceVolSlider) {
