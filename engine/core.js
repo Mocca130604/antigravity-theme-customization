@@ -2233,12 +2233,19 @@
       braille: ' \u2801\u2803\u2807\u280f\u281f\u283f\u287f\u28ff',
       katakana: ' \uff65\uff67\uff71\uff72\uff73\uff74\uff75\uff76\uff77\uff78\uff79\uff7a\uff7b\uff7c\uff7d\uff7e\uff7f\uff80\uff81'
     };
-    const DENSITY_CELL = { fine: 9, normal: 13, chunky: 18 };
+    const DENSITY_CFG = {
+      fine: { cellH: 12, maxCols: 136, maxRows: 66 },
+      normal: { cellH: 15, maxCols: 110, maxRows: 52 },
+      chunky: { cellH: 20, maxCols: 82, maxRows: 38 }
+    };
     const glyphs = GLYPH_SETS[st.asciiGlyph] || GLYPH_SETS.ascii;
-    const cellH = DENSITY_CELL[st.asciiDensity] || 13;
+    const dCfg = DENSITY_CFG[st.asciiDensity] || DENSITY_CFG.normal;
+    const cellH = dCfg.cellH;
     const cellW = Math.round(cellH * 0.62);
     const sourceMode = st.asciiSource || 'media';
     const colorMode = st.asciiColor || 'original';
+    const isPaused = Boolean(st.asciiPaused);
+    const isStaticImageSource = Boolean(sourceMode === 'media' && !wpVideoUrl && wpImageUrl);
     const themeHex = (mainTheme && mainTheme.primary) || '#3b82f6';
     const secHex = (mainTheme && mainTheme.secondary) || '#60a5fa';
     const bgHex = (mainTheme && mainTheme.overlayRgb) ? `rgb(${mainTheme.overlayRgb})` : '#060e24';
@@ -2251,6 +2258,31 @@
     const [tr, tg, tb] = parseHex(themeHex);
     const [sr, sg, sb] = parseHex(secHex);
 
+    // Pre-cached quantized color LUT (zero rgb() string allocations in hot loop)
+    const colorCache = window.__AGY_ASCII_COLOR_LUT__ || new Array(512);
+    window.__AGY_ASCII_COLOR_LUT__ = colorCache;
+    const getQuantColor = (r, g, b) => {
+      const rq = (r >> 5) & 7;
+      const gq = (g >> 5) & 7;
+      const bq = (b >> 5) & 7;
+      const key = (rq << 6) | (gq << 3) | bq;
+      let css = colorCache[key];
+      if (!css) {
+        css = `rgb(${(rq << 5) + 16},${(gq << 5) + 16},${(bq << 5) + 16})`;
+        colorCache[key] = css;
+      }
+      return css;
+    };
+    const monoPalette = new Array(16);
+    for (let i = 0; i < 16; i++) {
+      const f = i / 15;
+      if (colorMode === 'matrix') {
+        monoPalette[i] = `rgb(${Math.round(28 + f * 36)},${Math.round(105 + f * 150)},${Math.round(46 + f * 52)})`;
+      } else {
+        monoPalette[i] = `rgb(${Math.round(tr * (1 - f) + sr * f)},${Math.round(tg * (1 - f) + sg * f)},${Math.round(tb * (1 - f) + sb * f)})`;
+      }
+    }
+
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
     let sampleCanvas = window.__AGY_ASCII_SAMPLE_CV__ || document.createElement('canvas');
@@ -2258,7 +2290,7 @@
     const sctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
 
     let staticImg = null;
-    if (sourceMode === 'media' && !wpVideoUrl && wpImageUrl) {
+    if (isStaticImageSource) {
       staticImg = new Image();
       if (!/^(?:data|blob|file):/i.test(wpImageUrl)) staticImg.crossOrigin = 'anonymous';
       staticImg.src = wpImageUrl;
@@ -2270,33 +2302,36 @@
     }
 
     let lastFrameAt = 0;
-    const FRAME_INTERVAL = 52;
+    let staticDrawn = false;
+    let curCols = 0;
+    let curRows = 0;
+    const FRAME_INTERVAL = 72; // ~14 FPS — crisp ASCII motion, ultra-low CPU
+    const fontStr = `${cellH}px ui-monospace, 'Cascadia Mono', Consolas, monospace`;
 
     const drawFrame = (ts) => {
       if (!canvas.isConnected || canvas.style.display === 'none') {
         window.__AGY_ASCII_RAF__ = 0;
         return;
       }
-      const curSt = getState();
-      if (!curSt.themeEnabled || !curSt.wpEnabled || curSt.wpMode !== 'ascii') {
-        stopAsciiBackdrop();
-        return;
-      }
-      if (!curSt.asciiPaused && !document.hidden && (ts - lastFrameAt >= FRAME_INTERVAL || lastFrameAt === 0)) {
+      if (!document.hidden && (ts - lastFrameAt >= FRAME_INTERVAL || lastFrameAt === 0)) {
         lastFrameAt = ts;
-        const w = Math.max(320, Math.round(canvas.clientWidth || window.innerWidth));
-        const h = Math.max(200, Math.round(canvas.clientHeight || window.innerHeight));
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
+        const vw = Math.max(320, Math.round(canvas.clientWidth || window.innerWidth));
+        const vh = Math.max(200, Math.round(canvas.clientHeight || window.innerHeight));
+        const cols = Math.min(dCfg.maxCols, Math.max(24, Math.floor(vw / cellW)));
+        const rows = Math.min(dCfg.maxRows, Math.max(14, Math.floor(vh / cellH)));
+        const cw = cols * cellW;
+        const chPx = rows * cellH;
+        if (canvas.width !== cw || canvas.height !== chPx || curCols !== cols || curRows !== rows) {
+          canvas.width = cw;
+          canvas.height = chPx;
+          curCols = cols;
+          curRows = rows;
+          ctx.font = fontStr;
+          ctx.textBaseline = 'top';
         }
-        const cols = Math.max(24, Math.floor(w / cellW));
-        const rows = Math.max(14, Math.floor(h / cellH));
 
         ctx.fillStyle = bgHex;
-        ctx.fillRect(0, 0, w, h);
-        ctx.font = `${cellH}px ui-monospace, 'Cascadia Mono', Consolas, monospace`;
-        ctx.textBaseline = 'top';
+        ctx.fillRect(0, 0, cw, chPx);
 
         const t = ts * 0.001;
         let pixels = null;
@@ -2312,34 +2347,52 @@
             try {
               sctx.drawImage(mediaNode, 0, 0, cols, rows);
               pixels = sctx.getImageData(0, 0, cols, rows).data;
+              if (isStaticImageSource) staticDrawn = true;
             } catch (e) { pixels = null; }
           }
         }
 
         const gLen = glyphs.length - 1;
+        let lastFill = bgHex;
         for (let r = 0; r < rows; r++) {
           const ny = r / rows;
           const py = r * cellH;
+          let runStr = '';
+          let runColor = '';
+          let runStartX = 0;
+
+          const flushRun = () => {
+            if (!runStr) return;
+            if (runColor !== lastFill) {
+              ctx.fillStyle = runColor;
+              lastFill = runColor;
+            }
+            ctx.fillText(runStr, runStartX, py);
+            runStr = '';
+            runColor = '';
+          };
+
           for (let c = 0; c < cols; c++) {
             const nx = c / cols;
             let lum = 0;
-            let cr = tr, cg = tg, cb = tb;
+            let cellColor = '';
 
             if (pixels) {
               const idx = (r * cols + c) * 4;
               const pr = pixels[idx], pg = pixels[idx + 1], pb = pixels[idx + 2];
-              lum = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255;
-              if (colorMode === 'original') {
-                cr = pr; cg = pg; cb = pb;
-              } else if (colorMode === 'matrix') {
-                cr = Math.round(30 + lum * 40); cg = Math.round(110 + lum * 145); cb = Math.round(45 + lum * 55);
-              } else {
-                const mix = Math.min(1, lum * 1.15);
-                cr = Math.round(tr * (1 - mix) + sr * mix);
-                cg = Math.round(tg * (1 - mix) + sg * mix);
-                cb = Math.round(tb * (1 - mix) + sb * mix);
+              lum = (pr * 77 + pg * 150 + pb * 29) >> 8; // fast integer luma 0..255
+              if (lum < 15) {
+                if (runStr) flushRun();
+                continue;
               }
+              if (colorMode === 'original') {
+                cellColor = getQuantColor(pr, pg, pb);
+              } else {
+                cellColor = monoPalette[lum >> 4];
+              }
+              lum /= 255;
             } else {
+              let cr = tr, cg = tg, cb = tb;
               if (sourceMode === 'matrix') {
                 const speed = 1.4 + ((c * 17) % 11) * 0.22;
                 const drop = ((ny * 18 - t * speed + ((c * 31) % 19)) % 18 + 18) % 18;
@@ -2387,28 +2440,40 @@
                 const dist = Math.abs(ny - band);
                 lum = Math.max(0, 1 - dist * 4.2) * (0.65 + 0.35 * Math.sin(nx * 14 + t * 1.4));
               }
-              if (colorMode === 'matrix') {
-                cr = 34; cg = Math.round(120 + lum * 135); cb = 88;
-              } else if (colorMode === 'theme') {
-                cr = Math.round(tr * 0.65 + sr * 0.35);
-                cg = Math.round(tg * 0.65 + sg * 0.35);
-                cb = Math.round(tb * 0.65 + sb * 0.35);
+              if (lum < 0.06) {
+                if (runStr) flushRun();
+                continue;
+              }
+              if (colorMode === 'original') {
+                cellColor = getQuantColor(cr, cg, cb);
+              } else {
+                cellColor = monoPalette[Math.min(15, Math.max(0, (lum * 15) | 0))];
               }
             }
 
-            if (lum < 0.06) continue;
-            const ch = glyphs[Math.min(gLen, Math.max(1, Math.round(lum * gLen)))];
-            if (!ch || ch === ' ') continue;
-            ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
-            ctx.fillText(ch, c * cellW, py);
+            const ch = glyphs[Math.min(gLen, Math.max(1, (lum * gLen + 0.5) | 0))];
+            if (!ch || ch === ' ') {
+              if (runStr) flushRun();
+              continue;
+            }
+            if (cellColor === runColor) {
+              runStr += ch;
+            } else {
+              if (runStr) flushRun();
+              runColor = cellColor;
+              runStr = ch;
+              runStartX = c * cellW;
+            }
           }
+          if (runStr) flushRun();
         }
       }
-      if (!curSt.asciiPaused) {
-        window.__AGY_ASCII_RAF__ = requestAnimationFrame(drawFrame);
-      } else {
+
+      if (isPaused || (isStaticImageSource && staticDrawn)) {
         window.__AGY_ASCII_RAF__ = 0;
+        return;
       }
+      window.__AGY_ASCII_RAF__ = requestAnimationFrame(drawFrame);
     };
 
     window.__AGY_ASCII_RAF__ = requestAnimationFrame(drawFrame);
