@@ -152,10 +152,8 @@ fn default_port_file_candidates() -> Vec<PathBuf> {
             .or_else(|| env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join("AppData").join("Roaming")))
             .unwrap_or_else(|| PathBuf::from("."));
         vec![
-            base.join("Antigravity").join("DevToolsActivePort"),
             base.join("antigravity").join("DevToolsActivePort"),
-            base.join("Antigravity IDE").join("DevToolsActivePort"),
-            base.join("antigravity-ide").join("DevToolsActivePort"),
+            base.join("Antigravity").join("DevToolsActivePort"),
         ]
     }
     #[cfg(target_os = "macos")]
@@ -165,10 +163,8 @@ fn default_port_file_candidates() -> Vec<PathBuf> {
             .unwrap_or_else(|| PathBuf::from("."));
         let app_support = home.join("Library").join("Application Support");
         vec![
-            app_support.join("Antigravity").join("DevToolsActivePort"),
             app_support.join("antigravity").join("DevToolsActivePort"),
-            app_support.join("Antigravity IDE").join("DevToolsActivePort"),
-            app_support.join("antigravity-ide").join("DevToolsActivePort"),
+            app_support.join("Antigravity").join("DevToolsActivePort"),
         ]
     }
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -182,15 +178,14 @@ fn default_port_file_candidates() -> Vec<PathBuf> {
                     .unwrap_or_else(|| PathBuf::from(".config"))
             });
         vec![
-            xdg.join("Antigravity").join("DevToolsActivePort"),
             xdg.join("antigravity").join("DevToolsActivePort"),
-            xdg.join("Antigravity IDE").join("DevToolsActivePort"),
-            xdg.join("antigravity-ide").join("DevToolsActivePort"),
+            xdg.join("Antigravity").join("DevToolsActivePort"),
         ]
     }
 }
 
-fn parse_port_file(port_file: PathBuf) -> Option<PortInfo> {
+pub fn read_port_info() -> Option<PortInfo> {
+    let port_file = resolve_port_file();
     let content = fs::read_to_string(&port_file).ok()?;
     let mut lines = content
         .lines()
@@ -206,30 +201,6 @@ fn parse_port_file(port_file: PathBuf) -> Option<PortInfo> {
         token,
         port_file,
     })
-}
-
-pub fn read_all_port_infos() -> Vec<PortInfo> {
-    if let Some(custom) = env::var_os("AGY_PORT_FILE").filter(|v| !v.is_empty()) {
-        return parse_port_file(PathBuf::from(custom)).into_iter().collect();
-    }
-
-    let mut seen_ports = std::collections::HashSet::new();
-    let mut infos = Vec::new();
-    for candidate in default_port_file_candidates() {
-        if !candidate.is_file() {
-            continue;
-        }
-        if let Some(info) = parse_port_file(candidate) {
-            if seen_ports.insert(info.port) {
-                infos.push(info);
-            }
-        }
-    }
-    infos
-}
-
-pub fn read_port_info() -> Option<PortInfo> {
-    read_all_port_infos().into_iter().next()
 }
 
 #[cfg(test)]

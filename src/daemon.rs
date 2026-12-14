@@ -2,7 +2,7 @@ use crate::builder::{build_payload, BuildOptions};
 use crate::cdp::{connect_ws, fetch_targets, filter_antigravity_pages, CdpTarget};
 use crate::config::{append_log, read_config, save_config_merge};
 use crate::media::{scan_user_media, Md5Cache, MediaServer};
-use crate::paths::{read_all_port_infos, resolve_port_file, AppPaths};
+use crate::paths::{read_port_info, resolve_port_file, AppPaths};
 use crate::sys::{is_pid_alive, register_shutdown_flag, trim_working_set};
 use crate::ws::{WsClient, WsEvent};
 use crate::Result;
@@ -472,7 +472,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
         opts.echo_stdout,
     );
 
-    let mut last_ports: HashSet<u16> = HashSet::new();
+    let mut last_port: Option<u16> = None;
     let mut last_payload_stamp = file_stamp(&paths.payload_js);
     let mut last_themes_stamp = file_stamp(&paths.themes_json);
     let mut last_engine_stamp = file_stamp(&paths.engine_js);
@@ -546,31 +546,21 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
 
         if last_scan.elapsed() >= Duration::from_millis(1500) {
             last_scan = Instant::now();
-            let port_infos = read_all_port_infos();
-            if !port_infos.is_empty() {
-                let mut active_ports: HashSet<u16> = HashSet::new();
-                let mut all_pages: Vec<CdpTarget> = Vec::new();
-                let mut seen_ids: HashSet<String> = HashSet::new();
-
-                for info in &port_infos {
-                    if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1800)) {
-                        active_ports.insert(info.port);
-                        for page in filter_antigravity_pages(targets) {
-                            if seen_ids.insert(page.id.clone()) {
-                                all_pages.push(page);
-                            }
-                        }
-                    }
+            if let Some(info) = read_port_info() {
+                if last_port.is_some() && last_port != Some(info.port) {
+                    close_all_sessions(&sessions);
                 }
+                last_port = Some(info.port);
 
-                if !active_ports.is_empty() {
-                    last_ports = active_ports;
+                if let Ok(targets) = fetch_targets(info.port, Duration::from_millis(1800)) {
+                    let pages = filter_antigravity_pages(targets);
+                    let live_ids: HashSet<String> = pages.iter().map(|p| p.id.clone()).collect();
 
                     {
                         let mut map = sessions.lock().unwrap();
                         let stale_ids: Vec<String> = map
                             .keys()
-                            .filter(|id| !seen_ids.contains(*id))
+                            .filter(|id| !live_ids.contains(*id))
                             .cloned()
                             .collect();
                         for id in stale_ids {
@@ -580,7 +570,7 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                         }
                     }
 
-                    for page in all_pages {
+                    for page in pages {
                         spawn_session(
                             page,
                             Arc::clone(&paths),
@@ -591,14 +581,10 @@ pub fn run(opts: DaemonOptions) -> Result<()> {
                             opts.echo_stdout,
                         );
                     }
-                } else if !last_ports.is_empty() {
-                    close_all_sessions(&sessions);
-                    last_ports.clear();
-                    trim_working_set();
                 }
-            } else if !last_ports.is_empty() {
+            } else if last_port.is_some() {
                 close_all_sessions(&sessions);
-                last_ports.clear();
+                last_port = None;
                 trim_working_set();
             }
         }

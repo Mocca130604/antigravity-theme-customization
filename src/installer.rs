@@ -1,6 +1,6 @@
 use crate::builder::{build_payload, BuildOptions};
 use crate::cdp::{cleanup_open_pages, fetch_targets, filter_antigravity_pages};
-use crate::paths::{read_all_port_infos, resolve_daemon_exe, resolve_port_file, AppPaths};
+use crate::paths::{read_port_info, resolve_daemon_exe, resolve_port_file, AppPaths};
 use crate::sys::{is_pid_alive, process_memory_stats, spawn_detached, terminate_pid};
 use crate::Result;
 use std::fs;
@@ -201,33 +201,23 @@ pub fn print_status(paths: &AppPaths) {
         println!("Daemon:      STOPPED");
     }
 
-    let port_infos = read_all_port_infos();
-    if port_infos.is_empty() {
-        println!(
-            "Antigravity: CDP port NOT found (expected at {})",
-            resolve_port_file().display()
-        );
-    } else {
-        for info in port_infos {
-            let label = if info
-                .port_file
-                .to_string_lossy()
-                .to_ascii_lowercase()
-                .contains("ide")
-            {
-                "Antigravity IDE"
-            } else {
-                "Antigravity App"
-            };
+    match read_port_info() {
+        Some(info) => {
             let pages = fetch_targets(info.port, Duration::from_millis(1200))
                 .map(filter_antigravity_pages)
                 .map(|v| v.len())
                 .unwrap_or(0);
             println!(
-                "{label}: CDP port {} active ({} matching page(s)) [{}]",
+                "Antigravity: CDP port {} active ({} matching page(s)) [{}]",
                 info.port,
                 pages,
                 info.port_file.display()
+            );
+        }
+        None => {
+            println!(
+                "Antigravity: CDP port NOT found (expected at {})",
+                resolve_port_file().display()
             );
         }
     }
@@ -378,7 +368,7 @@ foreach ($Dir in $SearchDirs) {{
     Get-ChildItem -Path $Dir -Recurse -Filter '*.lnk' -ErrorAction SilentlyContinue | ForEach-Object {{
         try {{
             $Sc = $WshShell.CreateShortcut($_.FullName)
-            if ($Sc.TargetPath -and ($Sc.TargetPath -imatch '\\Antigravity(\s+IDE)?\.exe$')) {{
+            if ($Sc.TargetPath -and ($Sc.TargetPath -imatch '\\Antigravity\.exe$')) {{
                 if ($Sc.Arguments -notmatch '--remote-debugging-port') {{
                     $Sc.Arguments = ("$($Sc.Arguments) --remote-debugging-port=0").Trim()
                     $Sc.Save()
@@ -432,9 +422,9 @@ foreach ($Dir in $SearchDirs) {{
         .unwrap_or_default();
     println!("[install] Rust daemon running silently (PID {pid}){mem_note}.");
 
-    if read_all_port_infos().is_empty() {
+    if read_port_info().is_none() {
         println!(
-            "[install] Note: DevToolsActivePort not found yet. Quit Antigravity / Antigravity IDE completely (System Tray -> Quit) and reopen from Desktop or Start Menu."
+            "[install] Note: DevToolsActivePort not found yet. Quit Antigravity completely (System Tray -> Quit) and reopen from Start Menu."
         );
     }
     Ok(())
