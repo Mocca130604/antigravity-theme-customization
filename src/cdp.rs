@@ -1,4 +1,4 @@
-use crate::paths::read_port_info;
+use crate::paths::read_all_port_infos;
 use crate::ws::{WsClient, WsEvent};
 use crate::Result;
 use serde::Deserialize;
@@ -23,6 +23,7 @@ pub struct CdpTarget {
 #[derive(Debug, Clone)]
 pub struct VerifyOutcome {
     pub port: u16,
+    pub ports: Vec<u16>,
     pub results: Vec<Value>,
     pub themed_count: usize,
     pub total_count: usize,
@@ -32,11 +33,12 @@ pub struct VerifyOutcome {
 
 pub const INSPECT_EXPR: &str = r#"(() => {
     const styleEl = document.getElementById('antigravity-custom-theme-active');
-    const shellEl = document.querySelector('.agy-shell');
+    const isIde = Boolean(document.querySelector('.monaco-workbench'));
+    const shellEl = document.querySelector('.agy-shell') || document.querySelector('.monaco-workbench');
     const mainGrid = document.querySelector('div.flex.h-full.flex-col.overflow-hidden.relative > div.flex.flex-1.flex-row.overflow-hidden.relative');
     const projPill = document.querySelector('[data-testid="project-selector-trigger"]');
     const envPill = document.querySelector('[aria-label="Select Environment"]');
-    const scrollers = Array.from(document.querySelectorAll('.overflow-y-auto, [data-main-content-body], [data-side-panel-body]'));
+    const scrollers = Array.from(document.querySelectorAll('.overflow-y-auto, [data-main-content-body], [data-side-panel-body], .monaco-scrollable-element'));
     const liveBlurScrollers = scrollers.filter((el) => /blur\(/i.test(getComputedStyle(el).backdropFilter || ''));
     const shellBackdrop = shellEl ? (getComputedStyle(shellEl).backdropFilter || 'none') : 'none';
     const hasLiveBlurRule = /blur\(/i.test(shellBackdrop) || liveBlurScrollers.length > 0;
@@ -45,13 +47,16 @@ pub const INSPECT_EXPR: &str = r#"(() => {
     const styleHasLiveBlur = styleEl ? /backdrop-filter\s*:\s*(?!none\b)[^;]*blur\(/i.test(styleEl.textContent) : false;
     const modalEl = document.getElementById('agy-custom-theme-modal-backdrop');
     const modalHasLiveBlur = modalEl ? /blur\(/i.test(getComputedStyle(modalEl).backdropFilter || '') : false;
+    const liveBgEl = document.getElementById('agy-live-bg-layer');
     return {
+        mode: isIde ? 'ide' : 'app',
         url: location.href,
         viewport: { width: window.innerWidth, height: window.innerHeight },
         themeActive: Boolean(styleEl),
         activeTheme: localStorage.getItem('agy_theme_v3') || null,
         shellFound: Boolean(shellEl),
-        shellBgImagePresent: shellEl ? getComputedStyle(shellEl).backgroundImage !== 'none' : false,
+        liveBgPresent: Boolean(liveBgEl),
+        shellBgImagePresent: shellEl ? (getComputedStyle(shellEl).backgroundImage !== 'none' || Boolean(liveBgEl)) : false,
         hasBrowserHole: document.body.dataset.hasBrowserHole || null,
         shellHoleActive: shellEl ? shellEl.getAttribute('data-agy-hole-active') : null,
         mainGridFound: Boolean(mainGrid),
@@ -64,8 +69,11 @@ pub const INSPECT_EXPR: &str = r#"(() => {
         hasSelectorCount,
         styleHasLiveBlur,
         modalHasLiveBlur,
-        settingsTriggerPresent: Boolean(document.getElementById('agy-custom-theme-sidebar-btn')),
-        composerPresent: Boolean(document.querySelector('.surface-composer, div.relative.flex.flex-col.rounded-lg.border')),
+        settingsTriggerPresent: Boolean(
+            document.getElementById('agy-custom-theme-sidebar-btn')
+            || document.getElementById('agy-custom-theme-statusbar-btn')
+        ),
+        composerPresent: Boolean(document.querySelector('.surface-composer, div.relative.flex.flex-col.rounded-lg.border, .monaco-workbench .part.editor')),
     };
 })()"#;
 
@@ -193,16 +201,22 @@ pub fn filter_antigravity_pages(targets: Vec<CdpTarget>) -> Vec<CdpTarget> {
                 return false;
             }
             // Attach to Antigravity UI (`https://127.0.0.1:`, or `http://127.0.0.1:` on newer
-            // Antigravity builds whose title/path identifies the Antigravity app, plus workbench/launchpad),
-            // never to unrelated user localhost dev servers (`http://127.0.0.1:3000/`, etc.).
+            // Antigravity builds whose title/path identifies the Antigravity app) and Antigravity IDE
+            // (`vscode-file://`, `workbench`, `jetski`, `launchpad`), never to unrelated user
+            // localhost dev servers (`http://127.0.0.1:3000/`, `http://127.0.0.1:8787/`, etc.).
             let is_local_https = t.url.starts_with("https://127.0.0.1:");
             let is_local_http_agy = t.url.starts_with("http://127.0.0.1:")
                 && (t.title.contains("Antigravity")
                     || t.url.contains("/c/")
-                    || t.url.contains("project="));
+                    || t.url.contains("project=")
+                    || t.url.contains("workbench")
+                    || t.url.contains("jetski"));
+            let is_vscode_ide = t.url.starts_with("vscode-file://");
             is_local_https
                 || is_local_http_agy
+                || is_vscode_ide
                 || t.url.contains("workbench")
+                || t.url.contains("jetski")
                 || t.url.contains("launchpad")
         })
         .collect()
@@ -272,29 +286,52 @@ pub fn evaluate_once(
 }
 
 pub fn verify_live() -> Result<VerifyOutcome> {
-    let info = read_port_info().ok_or_else(|| {
-        format!(
+    let port_infos = read_all_port_infos();
+    if port_infos.is_empty() {
+        return Err(format!(
             "DevToolsActivePort not found at: {}",
             crate::paths::resolve_port_file().display()
-        )
-    })?;
-
-    let targets = fetch_targets(info.port, Duration::from_millis(2500))?;
-    let pages = filter_antigravity_pages(targets);
-    if pages.is_empty() {
-        return Err(format!(
-            "No Antigravity CDP page targets found on port {}.",
-            info.port
         )
         .into());
     }
 
-    let mut results = Vec::with_capacity(pages.len());
+    let mut pages_with_port: Vec<(u16, CdpTarget)> = Vec::new();
+    let mut active_ports: Vec<u16> = Vec::new();
+    let mut last_err: Option<String> = None;
+
+    for info in &port_infos {
+        match fetch_targets(info.port, Duration::from_millis(2500)) {
+            Ok(targets) => {
+                let pages = filter_antigravity_pages(targets);
+                if !pages.is_empty() {
+                    active_ports.push(info.port);
+                    for p in pages {
+                        pages_with_port.push((info.port, p));
+                    }
+                }
+            }
+            Err(e) => {
+                last_err = Some(format!("port {}: {e}", info.port));
+            }
+        }
+    }
+
+    if pages_with_port.is_empty() {
+        let ports_list: Vec<String> = port_infos.iter().map(|i| i.port.to_string()).collect();
+        let detail = last_err.map(|e| format!(" ({e})")).unwrap_or_default();
+        return Err(format!(
+            "No Antigravity CDP page targets found on port(s) [{}]{detail}.",
+            ports_list.join(", ")
+        )
+        .into());
+    }
+
+    let mut results = Vec::with_capacity(pages_with_port.len());
     let mut themed_count = 0usize;
     let mut has_live_blur = false;
     let mut has_has_selector = false;
 
-    for page in &pages {
+    for (port, page) in &pages_with_port {
         let mut report = evaluate_once(
             &page.web_socket_debugger_url,
             INSPECT_EXPR,
@@ -334,38 +371,46 @@ pub fn verify_live() -> Result<VerifyOutcome> {
         if let Some(obj) = report.as_object_mut() {
             obj.insert("id".into(), Value::String(page.id.clone()));
             obj.insert("title".into(), Value::String(page.title.clone()));
+            obj.insert("cdpPort".into(), Value::Number((*port).into()));
         }
         results.push(report);
     }
 
+    let primary_port = active_ports.first().copied().unwrap_or(0);
     Ok(VerifyOutcome {
-        port: info.port,
+        port: primary_port,
+        ports: active_ports,
         results,
         themed_count,
-        total_count: pages.len(),
+        total_count: pages_with_port.len(),
         has_live_blur,
         has_has_selector,
     })
 }
 
 pub fn cleanup_open_pages() -> Result<usize> {
-    let Some(info) = read_port_info() else {
+    let port_infos = read_all_port_infos();
+    if port_infos.is_empty() {
         return Ok(0);
-    };
-    let targets = fetch_targets(info.port, Duration::from_millis(2000))?;
-    let pages = filter_antigravity_pages(targets);
+    }
     let mut cleared = 0usize;
-    for page in pages {
-        if evaluate_once(
-            &page.web_socket_debugger_url,
-            REMOVE_THEME_EXPR,
-            false,
-            false,
-            Duration::from_millis(2500),
-        )
-        .is_ok()
-        {
-            cleared += 1;
+    for info in port_infos {
+        let Ok(targets) = fetch_targets(info.port, Duration::from_millis(2000)) else {
+            continue;
+        };
+        let pages = filter_antigravity_pages(targets);
+        for page in pages {
+            if evaluate_once(
+                &page.web_socket_debugger_url,
+                REMOVE_THEME_EXPR,
+                false,
+                false,
+                Duration::from_millis(2500),
+            )
+            .is_ok()
+            {
+                cleared += 1;
+            }
         }
     }
     Ok(cleared)
