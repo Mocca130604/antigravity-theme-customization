@@ -22,8 +22,10 @@ This repository is a customized fork built upon the amazing work of previous aut
 
 ## What's New in This Fork (`Mocca130604/antigravity-theme-customization`)
 
-### 1. Built-in Theme Presets (6 Presets)
+### 1. Built-in Theme Presets (8 Presets)
 - **Ryo Yamada** *(Live MP4)* — Clean monochrome cobalt-blue live video theme (`ryo-yamada-bg.mp4`), dark calm composer frame, crisp flat borders, and zero chat-bubble clutter.
+- **Crimson Blind Faith** *(Live MP4)* — Dark obsidian-crimson live video loop (`crimson-blind-faith-bg.mp4`) with vivid crimson accents and high-contrast warm white text.
+- **Nijika Ijichi** *(Bocchi the Rock!)* — Custom 16:9 dark STARRY livehouse artwork (`nijika-bg.jpg`) with warm amber-gold accents.
 - **Fern** *(Frieren: Beyond Journey's End)* — Custom 16:9 dark midnight-violet artwork (`fern-bg.jpg`) with soft amethyst accents.
 - **Gemini-chan Live** *(Live MP4)*, **Furina Live** *(Live MP4)*, **WLOP Cosmic**, and **Midnight Obsidian** *(Zero-Image Ultra-Light)*.
 
@@ -71,6 +73,10 @@ Every effect can be toggled **ON / OFF** independently in **Prism Effects**:
 - **Full ASCII Controls:** Glyph Style (`ASCII`, `Blocks`, `Braille`, `Katakana`), Grid Density (`Fine`, `Normal`, `Chunky`), Color Mode (`Original`, `Theme Tint`, `Matrix`), Intensity slider (`20–100%`), and Play/Pause.
 - **Chat Layout Tweaks (`Chat & Avatars`):** Adjustable **Chat Width** (`Compact` / `Default` / `Wide` / `Full`), **Chat Text Size** (`12px–18px`), and **Clean Start Screen** toggle.
 - **Instant `/theme` Slash Commands:** Type `/theme ascii`, `/theme video`, `/theme image`, `/theme ryo`, `/theme fern`, `/theme random`, `/theme pause`, `/theme play`, `/theme on`, or `/theme off` directly in the chat box and press Enter.
+
+### 9. Built-in AI Agent Skill (`.agents/skills/antigravity-custom-theme/SKILL.md`)
+- Auto-discovered by Antigravity when opening this repo (also mirrored at root `SKILL.md`).
+- Teaches your AI agent how to **generate custom static themes** (via AI image generation), **turn any YouTube URL or MP4 into a 1080p hardware-decoded Live Wallpaper theme**, **author/import custom Pixel Companions**, and **build + hot-reload + verify via CDP** in one prompt.
 
 ---
 
