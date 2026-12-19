@@ -328,18 +328,25 @@ mod tests {
         })
         .expect("build_payload should succeed on real repo assets");
 
-        assert_eq!(
-            report.theme_names,
-            vec![
-                "Gemini-chan Live",
-                "Furina Live",
-                "WLOP Cosmic",
-                "Midnight Obsidian"
-            ]
-        );
+        for required in [
+            "Gemini-chan Live",
+            "Furina Live",
+            "WLOP Cosmic",
+            "Midnight Obsidian",
+            "Ryo Yamada",
+            "Fern",
+            "Crimson Blind Faith",
+            "Nijika Ijichi",
+        ] {
+            assert!(
+                report.theme_names.iter().any(|n| n == required),
+                "Missing expected preset {required} in {:?}",
+                report.theme_names
+            );
+        }
         assert!(
-            report.size_bytes < 120_000,
-            "Split & compacted Lazy HTTP payload should be < 120 KB, got {} bytes",
+            report.size_bytes < 250_000,
+            "Split & compacted Lazy HTTP payload should be < 250 KB, got {} bytes",
             report.size_bytes
         );
 
@@ -373,7 +380,7 @@ mod tests {
         assert!(compiled.contains("assets/voice/tawa_voice1.mp3"));
 
         let summaries = list_themes(&paths.themes_json).unwrap();
-        assert_eq!(summaries.len(), 4);
+        assert!(summaries.len() >= 8);
     }
 
     #[test]

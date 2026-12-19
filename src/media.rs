@@ -970,6 +970,19 @@ fn handle_connection(mut stream: TcpStream, paths: &AppPaths, md5_cache: &Md5Cac
         return send_json(&mut stream, "200 OK", &val);
     }
 
+    if method == "GET" && pathname == "/update/check" {
+        let force = parse_query_param(query, "force")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false);
+        let val = crate::updater::check_update(paths, force);
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
+    if method == "POST" && pathname == "/update/apply" {
+        let val = crate::updater::apply_update(paths);
+        return send_json(&mut stream, "200 OK", &val);
+    }
+
     if method == "POST" && pathname == "/prism/translate" {
         let mut reader = BodyReader {
             stream: &mut stream,

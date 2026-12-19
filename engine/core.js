@@ -3206,7 +3206,11 @@
           mascot.style.opacity = '0';
           return;
         }
-        const clamped = Math.max(24, Math.min(r.width - 56, offsetFromRight));
+        const mascotW = mascot.offsetWidth || 48;
+        const pad = 12;
+        const minOff = mascotW + pad;
+        const maxOff = Math.max(minOff, Math.round(r.width - pad));
+        const clamped = Math.max(minOff, Math.min(maxOff, offsetFromRight));
         let targetLeft = Math.round(r.right - clamped);
         let perchTop = r.top;
 
@@ -3292,6 +3296,15 @@
 
       mascot.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
+        const composer = findOuterComposer();
+        if (composer) {
+          const r = composer.getBoundingClientRect();
+          const mascotW = mascot.offsetWidth || 48;
+          const pad = 12;
+          const minOff = mascotW + pad;
+          const maxOff = Math.max(minOff, Math.round(r.width - pad));
+          offsetFromRight = Math.max(minOff, Math.min(maxOff, offsetFromRight));
+        }
         dragging = true;
         movedDuringDrag = false;
         dragStartX = e.clientX;
@@ -3319,7 +3332,13 @@
           spawnMascotFx('♥');
           setTimeout(() => mascot.classList.remove('happy'), 500);
         } else {
-          const savedOff = Math.max(24, Math.min(1200, Math.round(offsetFromRight)));
+          const composer = findOuterComposer();
+          const mascotW = mascot.offsetWidth || 48;
+          const pad = 12;
+          const minOff = mascotW + pad;
+          const maxOff = composer ? Math.max(minOff, Math.round(composer.getBoundingClientRect().width - pad)) : 1200;
+          offsetFromRight = Math.max(minOff, Math.min(maxOff, Math.round(offsetFromRight)));
+          const savedOff = offsetFromRight;
           try { localStorage.setItem(STORAGE_PRISM_MASCOT_OFFSET, String(savedOff)); } catch (err) {}
           const curSt = { ...getState(), prismMascotOffset: savedOff };
           window.__AGY_STATE_CACHE__ = curSt;

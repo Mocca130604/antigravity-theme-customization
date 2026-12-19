@@ -29,6 +29,7 @@ COMMANDS:
   uninstall   Remove auto-start, stop daemon, and restore Antigravity default UI
   verify      Live CDP inspection (themeActive, zero live blur, zero :has(), sidebar trigger)
   themes      List all configured presets in themes/themes.json
+  update      Check GitHub for a newer release and pull + rebuild payload [--check]
 
 GLOBAL OPTIONS:
   --root <dir>    Override repository root directory (default: auto-detected)
@@ -186,6 +187,33 @@ fn run_cli() -> Result<ExitCode, String> {
                 println!("  - {} [{}] — {}", item.name, tags.join(", "), item.concept);
             }
             Ok(ExitCode::SUCCESS)
+        }
+        "update" => {
+            let check_only = rest.iter().any(|a| a == "--check");
+            let info = agy_theme::updater::check_update(&paths, true);
+            let cur = info.get("currentVersion").and_then(|v| v.as_str()).unwrap_or("?");
+            let lat = info.get("latestVersion").and_then(|v| v.as_str()).unwrap_or("?");
+            let avail = info.get("updateAvailable").and_then(|v| v.as_bool()).unwrap_or(false);
+            if check_only {
+                println!(
+                    "[update] current=v{cur}, latest=v{lat}, updateAvailable={avail}"
+                );
+                return Ok(ExitCode::SUCCESS);
+            }
+            if !avail {
+                println!("[update] Already up to date (v{cur}).");
+                return Ok(ExitCode::SUCCESS);
+            }
+            println!("[update] New version v{lat} found (current v{cur}); pulling & rebuilding...");
+            let res = agy_theme::updater::apply_update(&paths);
+            if res.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+                let msg = res.get("message").and_then(|v| v.as_str()).unwrap_or("Updated.");
+                println!("[update] {msg}");
+                Ok(ExitCode::SUCCESS)
+            } else {
+                let err = res.get("error").and_then(|v| v.as_str()).unwrap_or("Update failed.");
+                Err(err.to_string())
+            }
         }
         other => Err(format!("Unknown command '{other}'. Run 'agy-theme --help' for usage.")),
     }

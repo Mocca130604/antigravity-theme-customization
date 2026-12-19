@@ -8,6 +8,7 @@ pub mod media;
 pub mod paths;
 pub mod prism;
 pub mod sys;
+pub mod updater;
 pub mod ws;
 
 use std::time::{SystemTime, UNIX_EPOCH};

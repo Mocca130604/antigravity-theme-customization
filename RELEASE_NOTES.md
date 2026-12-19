@@ -1,5 +1,24 @@
 # Release Notes
 
+## v2.1.0 — 1-Click Update System, Symmetric Companion Drag & New Presets (2026-12-19)
+
+Dedicated release branch: `release/v2.1.0`
+
+### Highlights
+- **1-Click Update System (Option A):**
+  - Pure-Rust update checker (`src/updater.rs`) with 15-minute cache via `GET /update/check` and safe fast-forward updater via `POST /update/apply` (preserves `theme_config.json` and `themes/user_media/`).
+  - New CLI command `agy-theme.exe update [--check]`.
+  - Custom Theme Studio now shows the active version (`v2.1.0`), a **Check Updates** button, and an automatic **"Update Available → Update Now"** banner when a newer version is published on GitHub.
+- **Pixel Companion Symmetric Drag Fix:**
+  - Fixed horizontal drag clamping so the companion stops symmetrically `12px` inside both left and right corners of the composer (previously overhung the right edge by `24px` while stopping `56px` short of the left edge) and eliminated drag dead-zones on release.
+- **2 New Built-in Theme Presets (8 Total):**
+  - **Crimson Blind Faith** *(Live MP4 1080p H.264)* — Dark obsidian-crimson aesthetic.
+  - **Nijika Ijichi** *(Static 16:9)* — STARRY livehouse warm amber-gold aesthetic.
+- **Built-in AI Agent Skill:**
+  - Added `.agents/skills/antigravity-custom-theme/SKILL.md` (and updated root `SKILL.md`) for generating static themes, converting YouTube URLs to Live MP4 themes, and authoring Pixel Companions.
+
+---
+
 ## v2.0.0 — Ryo & Fern Pure-Rust Edition (2026-12-11)
 
 First major customized release forked from [tarsisius-nanda/antigravity-custom-theme-mod](https://github.com/tarsisius-nanda/antigravity-custom-theme-mod), keeping the ultra-light Pure-Rust daemon (`~2 MB` idle RAM, 0 live `backdrop-filter: blur`, 0 global `:has()`).

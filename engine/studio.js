@@ -381,12 +381,22 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
               <button id="agy-import-toggle" type="button" style="flex: 1; padding: 4px 6px; border-radius: 6px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 11px; cursor: pointer;">Import</button>
             </div>
             <button id="agy-reset-btn" type="button" style="width: 100%; padding: 4px 8px; border-radius: 6px; background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.26); color: #fca5a5; font-size: 11px; cursor: pointer;">Reset Defaults</button>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px;">
+              <span id="agy-version-label" style="font-size: 10.5px; color: #94a3b8; font-family: monospace;">v2.1.0</span>
+              <button id="agy-check-update-btn" type="button" style="padding: 3px 7px; border-radius: 5px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1; font-size: 10.5px; cursor: pointer; white-space: nowrap;">Check Updates</button>
+            </div>
           </div>
         </aside>
         <div id="agy-theme-scroll-container" style="flex: 1; padding: 24px 54px 44px 30px; overflow-y: auto; height: 100%;">
         <div id="agy-studio-off-banner" style="display: ${st.themeEnabled ? 'none' : 'flex'}; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;">
           <span style="font-size: 12px; color: #e4e4e7;">Custom Theme is <strong>OFF</strong> (default UI). Your settings are preserved.</span>
           <button id="agy-banner-turn-on" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer; white-space: nowrap;">Turn ON</button>
+        </div>
+        <div id="agy-studio-update-banner" style="display: none; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.glow || 'rgba(59,130,246,0.14)'}; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px;">
+          <span id="agy-studio-update-text" style="font-size: 12px; color: #f8fafc;"></span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+            <button id="agy-apply-update-btn" type="button" style="padding: 4px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 11.5px; border: none; cursor: pointer; white-space: nowrap;">Update Now</button>
+          </div>
         </div>
 
         <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding: 12px 14px; margin-bottom: 14px; border-radius: 10px; background: rgba(0,0,0,0.26); border: 1px solid ${mainTheme.borderColor};">
@@ -1531,6 +1541,94 @@ window.__AGY_LAZY_STUDIO__ = function(ctx) {
         }
       });
     }
+
+    const checkUpdateBtn = container.querySelector('#agy-check-update-btn');
+    const versionLabel = container.querySelector('#agy-version-label');
+    const updateBanner = container.querySelector('#agy-studio-update-banner');
+    const updateText = container.querySelector('#agy-studio-update-text');
+    const applyUpdateBtn = container.querySelector('#agy-apply-update-btn');
+    const updateBaseUrl = (typeof window !== 'undefined' && window.__AGY_MEDIA_BASE_URL__)
+      ? String(window.__AGY_MEDIA_BASE_URL__).replace(/\/+$/, '')
+      : 'http://127.0.0.1:47821';
+
+    const runUpdateCheck = (forceCheck) => {
+      if (checkUpdateBtn && forceCheck) {
+        checkUpdateBtn.disabled = true;
+        checkUpdateBtn.textContent = 'Checking...';
+      }
+      fetch(`${updateBaseUrl}/update/check${forceCheck ? '?force=1' : ''}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (versionLabel && data.currentVersion) {
+            versionLabel.textContent = `v${data.currentVersion}`;
+          }
+          if (data.ok && data.updateAvailable) {
+            if (updateBanner) updateBanner.style.display = 'flex';
+            if (updateText) {
+              updateText.textContent = `Update available: v${data.latestVersion} (current v${data.currentVersion}) — your config & media are preserved.`;
+            }
+            if (applyUpdateBtn) {
+              applyUpdateBtn.style.display = 'inline-block';
+              applyUpdateBtn.disabled = false;
+              applyUpdateBtn.textContent = 'Update Now';
+            }
+            if (checkUpdateBtn) {
+              checkUpdateBtn.textContent = `v${data.latestVersion} ready`;
+              checkUpdateBtn.style.borderColor = mainTheme.primary;
+              checkUpdateBtn.style.color = '#ffffff';
+            }
+          } else if (forceCheck) {
+            if (checkUpdateBtn) {
+              checkUpdateBtn.textContent = data.ok ? 'Up to date ✓' : 'Check failed';
+              setTimeout(() => {
+                if (checkUpdateBtn) checkUpdateBtn.textContent = 'Check Updates';
+              }, 2400);
+            }
+          }
+        })
+        .catch(() => {
+          if (forceCheck && checkUpdateBtn) {
+            checkUpdateBtn.textContent = 'Offline';
+            setTimeout(() => {
+              if (checkUpdateBtn) checkUpdateBtn.textContent = 'Check Updates';
+            }, 2200);
+          }
+        })
+        .finally(() => {
+          if (checkUpdateBtn) checkUpdateBtn.disabled = false;
+        });
+    };
+
+    if (checkUpdateBtn) {
+      checkUpdateBtn.addEventListener('click', () => runUpdateCheck(true));
+    }
+    if (applyUpdateBtn) {
+      applyUpdateBtn.addEventListener('click', () => {
+        applyUpdateBtn.disabled = true;
+        applyUpdateBtn.textContent = 'Updating...';
+        if (updateText) updateText.textContent = 'Pulling latest version from GitHub and rebuilding payload...';
+        fetch(`${updateBaseUrl}/update/apply`, { method: 'POST' })
+          .then((r) => r.json())
+          .then((res) => {
+            if (res.ok) {
+              if (updateText) updateText.textContent = res.message || 'Updated & hot-reloaded!';
+              applyUpdateBtn.style.display = 'none';
+              if (versionLabel && res.currentVersion) versionLabel.textContent = `v${res.currentVersion}`;
+              if (checkUpdateBtn) checkUpdateBtn.textContent = 'Up to date ✓';
+            } else {
+              if (updateText) updateText.textContent = `Update error: ${res.error || 'Unknown error'}`;
+              applyUpdateBtn.disabled = false;
+              applyUpdateBtn.textContent = 'Retry';
+            }
+          })
+          .catch((err) => {
+            if (updateText) updateText.textContent = `Update failed: ${err.message}`;
+            applyUpdateBtn.disabled = false;
+            applyUpdateBtn.textContent = 'Retry';
+          });
+      });
+    }
+    runUpdateCheck(false);
 
     const resetBtn = container.querySelector('#agy-reset-btn');
     resetBtn.addEventListener('click', () => {
